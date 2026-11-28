@@ -3,6 +3,9 @@ import logging
 import typing as t
 
 LOGGER = logging.getLogger(__name__)
+MAX_FRAME_SIZE = 1 << 20
+""" Setting an upper bound to TCP frames. A full PIECE is ~22KB
+The rest is for BITFIELD when a torrent has many pieces."""
 
 
 class UDPTransport(asyncio.DatagramProtocol):
@@ -105,6 +108,8 @@ class TCPTransport:
         """
 
         size = int.from_bytes(await self.__reader.readexactly(4), "big")
+        if size > MAX_FRAME_SIZE:
+            raise ValueError(f"Frame of {size} bytes exceeds {MAX_FRAME_SIZE}")
         return await self.__reader.readexactly(size)
 
     async def send(self, data: bytes):
