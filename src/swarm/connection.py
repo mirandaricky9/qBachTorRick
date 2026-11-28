@@ -358,7 +358,7 @@ class PeerConnection:
         if not is_first_msg:
             raise ValueError("BITFIELD must be the first peer message")
 
-        print("Received BITFIELD")
+        LOGGER.debug("Received BITFIELD from %s", self.__peer_addr)
         self.__remote_pieces = peerutils.parse_bitfield(message, self.__piece_count)
         if self.__transferer is not None:
             self.__transferer.changed()
