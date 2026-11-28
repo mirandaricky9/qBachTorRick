@@ -64,6 +64,7 @@ async def main(config_path: str):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         print(f"Usage: {sys.argv[0]} /path/to/config.json")
+        sys.exit(1)
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s")
     try:
         asyncio.run(main(sys.argv[1]))
