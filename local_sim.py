@@ -229,7 +229,10 @@ async def main():
             node = bittorrent.BitTorrentNode(
                 advertise_ip=f"127.0.0.{i + 1}",
                 bind_ip=f"127.0.0.{i + 1}",
-                config=config.DHTConfig(port=6000 + i),
+                config=config.DHTConfig(
+                    port=6000 + i,
+                    registration_ttl=20,
+                    reannounce_interval=15),
                 peer_config=config.PeerConfig(
                     port=8000 + i,
                     torrents_dir=f"./tests/torrent/node{i}",
