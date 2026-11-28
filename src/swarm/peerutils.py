@@ -153,15 +153,23 @@ def parse_peer_handshake(message: dict[str, t.Any]):
         raise ValueError("Expected peer handshake")
     swarm_id = utils.hex_to_id(message["swarm_id"])
     peer_id = utils.hex_to_id(message["peer_id"])
-    port = int(message["port"])
+    port = message.get("port")
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ValueError("Invalid peer port")
     return swarm_id, peer_id, port
 
 
 def parse_pex(message: dict[str, t.Any], max_entries: int):
     """Return added and dropped endpoint sets."""
 
-    added = _parse_pex_endpoints(message["added"], max_entries)
-    dropped = _parse_pex_endpoints(message["dropped"], max_entries)
+    added_entries = message.get("added")
+    dropped_entries = message.get("dropped")
+
+    if not isinstance(added_entries, list) or not isinstance(dropped_entries, list):
+        raise ValueError("PEX 'added' and 'dropped' must be lists")
+
+    added = _parse_pex_endpoints(added_entries, max_entries)
+    dropped = _parse_pex_endpoints(dropped_entries, max_entries)
     if added & dropped:
         raise ValueError("PEX cannot add and drop the same endpoint")
     return added, dropped
@@ -171,11 +179,15 @@ def _parse_pex_endpoints(
     entries: list[tuple[str, int]],
     max_entries: int,
 ) -> set[peer.PeerInfo]:
-    if len(entries) > max_entries:
-        entries = entries[:max_entries]
 
     endpoints = set()
-    for ip, port in entries:
+    for entry in entries[:max_entries]:
+        if not isinstance(entry, list) or len(entry) != 2:
+            raise ValueError("PEX endpoint must be [ip, port]")
+        ip, port = entry
+        if not isinstance(ip, str):
+            raise ValueError("PEX endpoint IP must be a string")
+        
         info = peer.PeerInfo(ip, port)
         if info in endpoints:
             raise ValueError("Duplicate PEX endpoint")
