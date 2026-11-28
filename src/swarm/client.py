@@ -501,7 +501,7 @@ class SwarmClient:
                 )
                 self.__create_connection(channel, swarm_id, peer_id, peer_endpoint)
                 is_conn_created = True
-        except (OSError, EOFError, ValueError, TimeoutError) as error:
+        except (OSError, EOFError, ValueError, TypeError, TimeoutError) as error:
             LOGGER.debug("Incoming peer handshake rejected: %s", error)
         finally:
             try:
