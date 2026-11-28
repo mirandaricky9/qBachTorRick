@@ -136,13 +136,21 @@ class LookupService:
                     responsive[node_id] = node_info
 
                     for entry in result.get("peers", []):
-                        info = peer.PeerInfo(**entry)
+                        try: 
+                            info = peer.PeerInfo(**entry)
+                        except (ValueError, TypeError):
+                            LOGGER.debug("Skipped invalid peer entry from %s", node_info)
+                            continue
                         # Later duplicate entry might not be correct.
                         if (info.ip, info.port) not in peers:
                             peers[(info.ip, info.port)] = info
 
                     for entry in result.get("nodes", []):
-                        contact = node.NodeInfo(**entry)
+                        try:
+                            contact = node.NodeInfo(**entry)
+                        except (ValueError, TypeError):
+                            LOGGER.debug("Skipped invalid node entry from %s", node_info)
+                            continue
                         if (
                             contact.node_id != self.__local_id
                             and contact.node_id not in queried_nodes
