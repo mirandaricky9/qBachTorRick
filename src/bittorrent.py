@@ -344,17 +344,13 @@ class BitTorrentNode:
 
     async def __announce(self, swarm_id: int) -> dhtnode.SwarmAnnounceResult:
         try:
-            result = await self.__require_dht().announce(
+            return await self.__require_dht().announce(
                 swarm_id, self.__swarm.peer_port
             )
-            if result.replicas_ack_count > 0:
-                self.__swarm_last_announce_attempts[swarm_id] = self.__clock()
-            return result
         finally:
-            # Even if we fail, we should keep track so we announce later.
-            # BitTorrent client typically don't reannounce immediately,
-            # only reannounce on intervals.
-            if swarm_id in self.__swarm_last_announce_attempts:
+            # Record the attempt even on fialure so maintenance retries. Skip if leaving
+            # so a cancelled announce doesn't put the swarm back.
+            if swarm_id not in self.__ongoing_leave:
                 self.__swarm_last_announce_attempts[swarm_id] = self.__clock()
 
     async def __leave(self, swarm_id: int):
