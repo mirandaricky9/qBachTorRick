@@ -348,7 +348,7 @@ class BitTorrentNode:
                 swarm_id, self.__swarm.peer_port
             )
         finally:
-            # Record the attempt even on fialure so maintenance retries. Skip if leaving
+            # Record the attempt even on failure so maintenance retries. Skip if leaving
             # so a cancelled announce doesn't put the swarm back.
             if swarm_id not in self.__ongoing_leave:
                 self.__swarm_last_announce_attempts[swarm_id] = self.__clock()
