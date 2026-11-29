@@ -151,8 +151,8 @@ def parse_peer_handshake(message: dict[str, t.Any]):
 
     if message["type"] != "HANDSHAKE":
         raise ValueError("Expected peer handshake")
-    swarm_id = utils.hex_to_id(message["swarm_id"])
-    peer_id = utils.hex_to_id(message["peer_id"])
+    swarm_id = utils.hex_to_id(message.get("swarm_id"))
+    peer_id = utils.hex_to_id(message.get("peer_id"))
     port = message.get("port")
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Invalid peer port")
@@ -176,7 +176,7 @@ def parse_pex(message: dict[str, t.Any], max_entries: int):
 
 
 def _parse_pex_endpoints(
-    entries: list[tuple[str, int]],
+    entries: list[t.Any],
     max_entries: int,
 ) -> set[peer.PeerInfo]:
 
@@ -187,7 +187,6 @@ def _parse_pex_endpoints(
         ip, port = entry
         if not isinstance(ip, str):
             raise ValueError("PEX endpoint IP must be a string")
-        
         info = peer.PeerInfo(ip, port)
         if info in endpoints:
             raise ValueError("Duplicate PEX endpoint")

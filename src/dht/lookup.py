@@ -136,7 +136,7 @@ class LookupService:
                     responsive[node_id] = node_info
 
                     for entry in result.get("peers", []):
-                        try: 
+                        try:
                             info = peer.PeerInfo(**entry)
                         except (ValueError, TypeError):
                             LOGGER.debug("Skipped invalid peer entry from %s", node_info)

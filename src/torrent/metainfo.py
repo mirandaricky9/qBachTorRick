@@ -99,9 +99,9 @@ class InfoDict:
             return self.piece_length
 
 
-# Piece length bounds. 256 KiB to 4 MiB depending on the file size
+# Piece length bounds. 16 KiB to 16 MiB depending on the file size
 _MIN_PIECE_LENGTH = 2**14  # 16 KiB
-_MAX_PIECE_LENGTH = 2**22  # 4 MiB
+_MAX_PIECE_LENGTH = 2**24  # 16 MiB
 _TARGET_PIECE_COUNT = 1000
 
 def _default_piece_length(total_length: int) -> int:
