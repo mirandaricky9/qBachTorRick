@@ -20,6 +20,8 @@ class SwarmAnnounceResult:
     expected_replicas_count: int
     replicas_ack_count: int
     failed_contacts: list[node.NodeInfo]
+    # announce requires a get_peers (for token) so a minor optimization.
+    peers: list[peer.PeerInfo] = dataclasses.field(default_factory=list)
 
 
 class DHTNode:
@@ -154,6 +156,7 @@ class DHTNode:
                 self.__store,
                 self.__config,
                 self.__on_valid_node_communication,
+                self.__clock,
             )
             self.__lookup = lookup.LookupService(
                 node_id,
@@ -335,9 +338,9 @@ class DHTNode:
 
     async def __get_peers(self, swarm_id: int) -> list[peer.PeerInfo]:
         utils.validate_id(swarm_id)
-        remote_peers = await self.__lookup.get_peers(self.__protocol, swarm_id)
+        result = await self.__lookup.get_peers(self.__protocol, swarm_id)
         merged = {}
-        for info in self.__store.get(swarm_id) + remote_peers:
+        for info in self.__store.get(swarm_id) + result.peers:
             if (info.ip, info.port) not in merged:
                 merged[(info.ip, info.port)] = info
         return list(merged.values())
@@ -345,7 +348,12 @@ class DHTNode:
     async def __announce(self, swarm_id: int, peer_port: int) -> SwarmAnnounceResult:
         utils.validate_id(swarm_id)
 
-        replica_candidates = await self.__lookup.find_nodes(self.__protocol, swarm_id)
+        lookup_result = await self.__lookup.get_peers(self.__protocol, swarm_id)
+        replica_candidates = [
+            info
+            for info in lookup_result.contacts
+            if info.node_id in lookup_result.tokens
+        ]
         replica_candidates.append(self.info)
         chosen_replicas = sorted(
             replica_candidates,
@@ -361,7 +369,9 @@ class DHTNode:
         ]
         results = await asyncio.gather(
             *(
-                self.__send_announce(info, swarm_id, peer_port)
+                self.__send_announce(
+                    info, swarm_id, peer_port, lookup_result.tokens[info.node_id]
+                )
                 for info in remote_replicas
             )
         )
@@ -376,15 +386,26 @@ class DHTNode:
             self.__config.replicas,
             announce_ack_count,
             failed,
+            list(set(self.__store.get(swarm_id) + lookup_result.peers)),
         )
 
-    async def __send_announce(self, info: node.NodeInfo, swarm_id: int, peer_port: int):
+    async def __send_announce(
+        self,
+        info: node.NodeInfo,
+        swarm_id: int,
+        peer_port: int,
+        token: str,
+    ):
         try:
             _, result = await self.__client.request(
                 self.__protocol,
                 (info.ip, info.port),
                 "ANNOUNCE",
-                {"swarm_id": utils.id_to_hex(swarm_id), "port": peer_port},
+                {
+                    "swarm_id": utils.id_to_hex(swarm_id),
+                    "port": peer_port,
+                    "token": token,
+                },
                 info.node_id,
             )
             return result

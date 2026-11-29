@@ -24,7 +24,7 @@ For requests, `method` is a required field, with `params` is soft-required (many
 
 ## RPC Responses
 
-A valid response will contain the field `result` along with the same `txid` as the matching request. For the structure of RPC responses, see [RPC Requests](#rpc-requests)
+A valid response will contain the field `result` along with the same `txid` as the matching request. For the structure of RPC responses, see [RPC Requests](#rpc-requests).
 
 ## RPC Requests
 
@@ -113,10 +113,13 @@ Example request:
   "method": "ANNOUNCE",
   "params": {
     "swarm_id": "<64-char swarm ID>",
-    "port": 16969
+    "port": 16969,
+    "token": "<64-char announcement token from this node>"
   }
 }
 ```
+
+`token` is obtained via `GET_PEERS`. See [`GET_PEERS`](#get_peers) for more details.
 
 Example response:
 
@@ -135,6 +138,8 @@ Example response:
 ### GET_PEERS
 
 Ask a node to return its known peer list for a swarm, or a list of nodes closer to a swarm.
+
+Every response includes a `token`, including responses with no known peers or closer nodes. Treat it as opaque and return it unchanged when announcing to the issuing node.
 
 Example request:
 
@@ -163,7 +168,8 @@ Example response if the node has the requested peers:
         "ip": "127.0.0.1",
         "port": 16881
       }
-    ]
+    ],
+    "token": "<64-char announcement token>"
   }
 }
 ```
@@ -183,7 +189,8 @@ If the node contains no peers, it'll return up to `k` closer DHT nodes, similar 
         "ip": "127.0.0.1",
         "port": 6969
       }
-    ]
+    ],
+    "token": "<64-char announcement token>"
   }
 }
 ```

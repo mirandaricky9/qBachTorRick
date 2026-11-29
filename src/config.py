@@ -40,6 +40,11 @@ class DHTConfig:
     refresh_interval: float = 900
     """Bucket inactivity threshold before scheduling a random lookup. See `RoutingTable.get_refresh_targets()`."""
 
+    token_interval: float = 300
+    """How often the announcement token secret change.
+    An announcement token is valid for 5-10 mins.
+    """
+
     def __post_init__(self):
         if type(self.port) is not int or not 1 <= self.port <= 65535:
             raise ValueError("Invalid UDP port")

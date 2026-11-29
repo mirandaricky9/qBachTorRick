@@ -161,10 +161,15 @@ class BitTorrentNode:
 
         The number of nodes to announce to is in `DHTConfig.replicas`.
 
+        Notes
+        -----
+        Because an `ANNOUNCE` requires a preceding `GET_PEERS` (for announcement token),
+        this method will also internally perform a `GET_PEERS` and update the discovered peers cache.
+
         Returns
         -------
         SwarmAnnounceResult
-            Contain the expected number of replicas, the actual number, and list of failed nodes.
+            Contain the expected number of replicas, the actual number, a list of failed nodes, and peers discovered.
         """
 
         self.__require_dht()
@@ -344,9 +349,11 @@ class BitTorrentNode:
 
     async def __announce(self, swarm_id: int) -> dhtnode.SwarmAnnounceResult:
         try:
-            return await self.__require_dht().announce(
+            result = await self.__require_dht().announce(
                 swarm_id, self.__swarm.peer_port
             )
+            self.__swarm.update_peers(swarm_id, result.peers)
+            return result
         finally:
             # Record the attempt even on failure so maintenance retries. Skip if leaving
             # so a cancelled announce doesn't put the swarm back.

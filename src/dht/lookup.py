@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import logging
 import typing as t
 
@@ -10,6 +11,13 @@ from src.network import rpc_client, transport
 _CANDIDATE_LIST_LIMIT = 256
 _MAX_LOOKUP_ATTEMPT = 256
 LOGGER = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass
+class LookupResult:
+    contacts: list[node.NodeInfo]
+    peers: list[peer.PeerInfo]
+    tokens: dict[int, str]
 
 
 class LookupService:
@@ -30,16 +38,15 @@ class LookupService:
         transport: transport.UDPTransport,
         target_id: int,
     ):
-        contacts, _ = await self.__search(transport, target_id, "FIND_NODE")
-        return contacts
+        result = await self.__search(transport, target_id, "FIND_NODE")
+        return result.contacts
 
     async def get_peers(
         self,
         transport: transport.UDPTransport,
         swarm_id: int,
-    ):
-        _, peers = await self.__search(transport, swarm_id, "GET_PEERS")
-        return peers
+    ) -> LookupResult:
+        return await self.__search(transport, swarm_id, "GET_PEERS")
 
     async def __search(
         self,
@@ -63,6 +70,7 @@ class LookupService:
         is_limited = False
         attempts = 0
         peers: dict[tuple[str, int], peer.PeerInfo] = {}
+        tokens: dict[int, str] = {}
         parameter = "target_id" if method == "FIND_NODE" else "swarm_id"
 
         for info in self.__routing.closest(target_id, self.__config.k):
@@ -134,12 +142,24 @@ class LookupService:
                         continue
 
                     responsive[node_id] = node_info
+                    if method == "GET_PEERS":
+                        token = result.get("token")
+                        if (
+                            isinstance(token, str)
+                            and len(token) == 64
+                            and token.isascii()
+                        ):
+                            tokens[node_id] = token
+                        else:
+                            LOGGER.debug("Missing or invalid token from %s", node_info)
 
                     for entry in result.get("peers", []):
                         try:
                             info = peer.PeerInfo(**entry)
                         except (ValueError, TypeError):
-                            LOGGER.debug("Skipped invalid peer entry from %s", node_info)
+                            LOGGER.debug(
+                                "Skipped invalid peer entry from %s", node_info
+                            )
                             continue
                         # Later duplicate entry might not be correct.
                         if (info.ip, info.port) not in peers:
@@ -149,7 +169,9 @@ class LookupService:
                         try:
                             contact = node.NodeInfo(**entry)
                         except (ValueError, TypeError):
-                            LOGGER.debug("Skipped invalid node entry from %s", node_info)
+                            LOGGER.debug(
+                                "Skipped invalid node entry from %s", node_info
+                            )
                             continue
                         if (
                             contact.node_id != self.__local_id
@@ -185,7 +207,15 @@ class LookupService:
                 responsive.values(),
                 key=lambda info: info.node_id ^ target_id,
             )[: self.__config.k]
-            return contacts, list(peers.values())
+            return LookupResult(
+                contacts,
+                list(peers.values()),
+                {
+                    info.node_id: tokens[info.node_id]
+                    for info in contacts
+                    if info.node_id in tokens
+                },
+            )
         finally:
             for task in ongoing_requests:
                 task.cancel()

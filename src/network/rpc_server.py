@@ -1,6 +1,9 @@
 import dataclasses
+import hmac
 import math
 import random
+import secrets
+import time
 import typing as t
 
 from src import config, utils
@@ -24,6 +27,7 @@ class RPCServer:
         store: store.PeerRegistrationStore,
         config: config.DHTConfig,
         on_request: t.Callable[[node.NodeInfo], t.Any],
+        clock: t.Callable[[], float] = time.monotonic,
     ):
         """Construct an RPC server instance.
 
@@ -39,6 +43,8 @@ class RPCServer:
         self.__store = store
         self.__config = config
         self.__on_request = on_request
+        self.__clock = clock
+        self.__token_secret = secrets.token_bytes(32)
 
         # NOTE: This is probably better to set at the DHTNode level.
         # Something like a decorator @RPCServer.on_get_peers.
@@ -94,16 +100,6 @@ class RPCServer:
             response["result"] = result
             return netutils.encode(response)
 
-            # TODO: Shrink payload to fit max datagram size.
-            # Below is an ad-hoc implementation.
-            # while True:
-            #     try:
-            #         return netutils.encode(response)
-            #     except ValueError:
-            #         key = "peers" if "peers" in result else "nodes"
-            #         if not result.get(key):
-            #             raise
-            #         result[key].pop()
         except (ValueError, TypeError, KeyError):
             return self.__build_error(
                 request, "invalid_params", "Invalid request parameters"
@@ -142,6 +138,7 @@ class RPCServer:
         if params is None:
             raise KeyError
 
+        self.__validate_token(sender.ip, params["token"])
         info = peer.PeerInfo(sender.ip, params["port"])
         self.__store.put(utils.hex_to_id(params["swarm_id"]), info)
         return {"ttl": self.__config.registration_ttl}
@@ -152,6 +149,8 @@ class RPCServer:
             raise KeyError
 
         target = utils.hex_to_id(params["swarm_id"])
+        token_bucket = int(self.__clock() // self.__config.token_interval)
+        token = self.__make_token(ctx.sender.ip, token_bucket)
         peers = self.__store.get(target)
         nodes: list[dict] = []
         field_name = ""
@@ -173,14 +172,28 @@ class RPCServer:
                 dummy_msg = netutils.get_message_template(
                     "response", "0" * 32, self.__local_id
                 )
-                dummy_msg["result"] = {field_name: nodes}
+                dummy_msg["result"] = {field_name: nodes, "token": token}
                 netutils.encode(dummy_msg)
                 break
             except ValueError:
                 # Reduce by half is too steep.
                 nodes = nodes[: math.floor(len(nodes) / 1.25)]
 
-        return {field_name: nodes}
+        return {field_name: nodes, "token": token}
+
+    def __make_token(self, ip: str, token_bucket: int) -> str:
+        message = f"{ip}:{token_bucket}".encode("ascii")
+        return hmac.new(self.__token_secret, message, "sha256").hexdigest()
+
+    def __validate_token(self, ip: str, token: str):
+        if not isinstance(token, str) or len(token) != 64 or not token.isascii():
+            raise ValueError("Invalid announcement token")
+        token_bucket = int(self.__clock() // self.__config.token_interval)
+        if not any(
+            hmac.compare_digest(token, self.__make_token(ip, candidate))
+            for candidate in (token_bucket, token_bucket - 1)
+        ):
+            raise ValueError("Invalid announcement token")
 
     def __build_error(self, request: dict, code: str, message: str):
         response = netutils.get_message_template(
