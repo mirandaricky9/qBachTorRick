@@ -155,7 +155,7 @@ resource "aws_vpc_security_group_ingress_rule" "cluster" {
 resource "aws_vpc_security_group_ingress_rule" "dht_public" {
   count             = length(var.peer_cidrs)
   security_group_id = aws_security_group.dht.id
-  description       = "DHT (UDP) from home machines and other instances' public IPs"
+  description       = "DHT (UDP) from home machines and other instances public IPs"
   cidr_ipv4         = var.peer_cidrs[count.index]
   ip_protocol       = "udp"
   from_port         = var.dht_port
@@ -165,7 +165,7 @@ resource "aws_vpc_security_group_ingress_rule" "dht_public" {
 resource "aws_vpc_security_group_ingress_rule" "peer_public" {
   count             = length(var.peer_cidrs)
   security_group_id = aws_security_group.dht.id
-  description       = "Peer connections (TCP) from home machines and other instances' public IPs"
+  description       = "Peer connections (TCP) from home machines and other instances public IPs"
   cidr_ipv4         = var.peer_cidrs[count.index]
   ip_protocol       = "tcp"
   from_port         = var.peer_port
