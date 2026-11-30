@@ -1,1 +1,12 @@
-TODO
+% Introduction
+BitTorrent is a popular \ac{P2P} communication protocol that allows for file sharing in a decentralized manner and removes the need of a main host server (or servers) to download files from. Sharing files via BitTorrent is also known as ``torrenting''. A common misconception regarding torrents is that torrents contain the files themselves. This confusion is likely due to a torrent being necessary to download a file.
+
+To clarify this confusion, a torrent file is a file that contains \textit{metadata} about files and folders that are to be distributed. This includes the structure of the files, how they are divided into fixed-size pieces, and a cryptographic hash of every piece to verify that the data received is correct and protected against malicious actors or malformed data. 
+
+A ``client'' that has a part of a torrent is known as a \textit{peer}. Peers that have a complete copy of the torrent's files and are continuing to host it are known as \textit{seeders}. Peers that are actively downloading the files are known as \textit{leechers}. As peers download file pieces, they also seed the pieces they have. The collection of peers hosting a file are referred to as a \textit{swarm}. Files are typically uploaded and hosted by one node who created and added a torrent initially, and then multiple nodes can download and proceed to host the file afterwards, acting as a server. This allows for an increased amount of resources regarding file hosting as the swarm grows because the bandwidth is distributed amongst all the peers hosting the file. There are limitations to this implementation, however. If the collective set of file pieces shared amongst the swarm is not equal to the total number of file pieces in a torrent at any point in time, then the torrent is considered dead. This is because, regardless of the number of peers that exist, it is impossible to rebuild the file(s) if not all pieces are available.
+
+Historically, proposals and implementations of critical features of BitTorrent have been tracked via \ac{BEP}, similar to that of PEP or Python Enhancement Proposal. Some core BEPs are: BEP 5, which introduced the \ac{DHT} protocol via Kademlia, BEP 11, which introduced \ac{PEX}, and BEP 52, which introduced SHA-256 hashing to piece and infohashes.
+
+When BitTorrent was originally created, 
+
+
