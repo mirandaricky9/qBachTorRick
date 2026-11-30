@@ -75,6 +75,12 @@ variable "peer_port" {
   default     = 9000
 }
 
+variable "peer_cidrs" {
+  description = "IPv4 CIDRs allowed to reach the DHT (UDP) and peer (TCP) ports, e.g. your home IPs. Must also cover the instances' own public IPs."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -144,6 +150,26 @@ resource "aws_vpc_security_group_ingress_rule" "cluster" {
   description                  = "All traffic between qBachTorRick nodes over private IPs"
   referenced_security_group_id = aws_security_group.dht.id
   ip_protocol                  = "-1"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "dht_public" {
+  count             = length(var.peer_cidrs)
+  security_group_id = aws_security_group.dht.id
+  description       = "DHT (UDP) from home machines and other instances' public IPs"
+  cidr_ipv4         = var.peer_cidrs[count.index]
+  ip_protocol       = "udp"
+  from_port         = var.dht_port
+  to_port           = var.dht_port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "peer_public" {
+  count             = length(var.peer_cidrs)
+  security_group_id = aws_security_group.dht.id
+  description       = "Peer connections (TCP) from home machines and other instances' public IPs"
+  cidr_ipv4         = var.peer_cidrs[count.index]
+  ip_protocol       = "tcp"
+  from_port         = var.peer_port
+  to_port           = var.peer_port
 }
 
 resource "aws_vpc_security_group_egress_rule" "outbound" {

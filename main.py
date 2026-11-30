@@ -249,6 +249,16 @@ async def cmd_progress(session: Session, args):
     print(f"{torrent.info.name}: {progress_text(session, torrent)}")
 
 
+async def cmd_recheck(session: Session, args):
+    swarm_id = resolve_swarm_id(session, args[0])
+    torrent = find_torrent(session, swarm_id)
+    if torrent is None:
+        raise ValueError("Torrent not loaded")
+    have = await session.node.recheck(swarm_id)
+    print(f"Rechecked {torrent.info.name}: {have}/{torrent.info.num_pieces} pieces on disk")
+    print("  Connections for this torrent were closed. Peers reconnect with DOWNLOAD.")
+
+
 async def cmd_leave(session: Session, args):
     swarm_id = resolve_swarm_id(session, args[0])
     await session.node.leave(swarm_id)
@@ -281,6 +291,7 @@ COMMANDS = {
     "DOWNLOAD": (cmd_download, "DOWNLOAD SWARM", (1,)),
     "CONNECTIONS": (cmd_connections, "CONNECTIONS SWARM", (1,)),
     "PROGRESS": (cmd_progress, "PROGRESS SWARM", (1,)),
+    "RECHECK": (cmd_recheck, "RECHECK SWARM", (1,)),
     "LEAVE": (cmd_leave, "LEAVE SWARM", (1,)),
     "QUIT": (cmd_quit, "QUIT", (0,)),
 }

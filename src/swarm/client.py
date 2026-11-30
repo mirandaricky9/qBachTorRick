@@ -9,7 +9,7 @@ from src import config, utils
 from src.models import peer
 from src.network import transport
 from src.swarm import connection, manager, peerutils
-from src.torrent import metainfo, store
+from src.torrent import availability, metainfo, store
 
 LOGGER = logging.getLogger(__name__)
 
@@ -220,6 +220,21 @@ class SwarmClient:
             state.bitmap |= 1 << index
             return
         await self.__run_task(swarm.mark_piece_verified(index))
+
+    async def recheck(self, swarm_id: int) -> int:
+        """Rescan a torrent's content on disk and rebuild its piece availability.
+
+        To be used after content was deleted, restored, or changed while the client is running.
+
+        Returns
+        -------
+        int
+            Number of pieces now available locally.
+        """
+
+        self.__require_running()
+        utils.validate_id(swarm_id)
+        return await self.__run_task(self.__recheck(swarm_id))
 
     async def connect_peer(
         self,
@@ -435,6 +450,46 @@ class SwarmClient:
             self.__torrents[swarm_id] = record
             self.__memberships.add(swarm_id)
             return swarm_id
+        finally:
+            self.__adding_torrents.pop(swarm_id, None)
+
+    async def __recheck(self, swarm_id: int) -> int:
+        record = self.__torrents.get(swarm_id)
+        if record is None:
+            raise ValueError("Torrent not loaded")
+        if swarm_id in self.__leaving:
+            raise RuntimeError(f"Leaving swarm {swarm_id}")
+        if swarm_id in self.__adding_torrents:
+            raise RuntimeError(f"Torrent {swarm_id} is already being loaded or rechecked")
+
+        this_task = asyncio.current_task()
+        assert this_task is not None
+        # Reuse the "adding" guard: while it is set, join_swarm() and incoming
+        # handshakes for this swarm are refused, so nothing connects with the stale bitmap.
+        self.__adding_torrents[swarm_id] = this_task
+        try:
+            # Cancel outgoing handshakes still in progress for this swarm (as __leave does).
+            pending = [
+                task
+                for task, pending_swarm in self.__pending_peer_handshakes.items()
+                if pending_swarm == swarm_id
+            ]
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+
+            swarm = self.__managers.pop(swarm_id, None)
+            if swarm is not None:
+                # Keep the peers found so far, so reconnecting doesn't need a new lookup.
+                self.__peers[swarm_id] = swarm.get_cached_peers()
+                await swarm.close()
+
+            bitmap = await asyncio.to_thread(
+                availability.scan_pieces, record.torrent.info, record.data_path
+            )
+            # A new SwarmManager (created on the next connection) reads this same object.
+            record.availability.bitmap = bitmap
+            return bitmap.bit_count()
         finally:
             self.__adding_torrents.pop(swarm_id, None)
 

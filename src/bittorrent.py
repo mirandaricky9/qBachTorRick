@@ -267,6 +267,22 @@ class BitTorrentNode:
         self.__require_swarm_not_leaving(swarm_id)
         await self.__spawn_task(self.__swarm.mark_piece_verified(swarm_id, index))
 
+    async def recheck(self, swarm_id: int) -> int:
+        """Rescan a torrent's content on disk and rebuild its piece availability.
+
+        Use this after content was deleted, restored, or changed while the client runs.
+        Connections for the swarm are closed; reconnect with `connect_peer()`.
+
+        Returns
+        -------
+        int
+            Number of pieces now available locally.
+        """
+
+        self.__require_running()
+        self.__require_swarm_not_leaving(swarm_id)
+        return await self.__spawn_task(self.__swarm.recheck(swarm_id))
+
     async def leave(self, swarm_id: int):
         """Quietly leave a swarm.
 
