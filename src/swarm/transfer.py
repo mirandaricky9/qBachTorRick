@@ -67,6 +67,7 @@ class TransferCoordinator:
         """
         
         self.io = diskio.TorrentIO(record)
+        self.__info = record.torrent.info
         self.__state = record.availability
         self.__config = config
         self.__clock = clock
@@ -302,7 +303,7 @@ class TransferCoordinator:
     def __blocks(self, index: int):
         """Yield the byte offset and size within a piece to download."""
 
-        size = self.io.piece_size(index)
+        size = self.__info.piece_size(index)
         for begin in range(0, size, self.__config.block_size):
             yield index, begin, min(self.__config.block_size, size - begin)
 
@@ -355,7 +356,7 @@ class TransferCoordinator:
                 break
             if index not in self.__pieces:
                 self.__pieces[index] = PartialPiece(
-                    bytearray(self.io.piece_size(index))
+                    bytearray(self.__info.piece_size(index))
                 )
 
     def __is_endgame(self):

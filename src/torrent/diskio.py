@@ -33,24 +33,13 @@ class TorrentIO:
     def __init__(self, record: store.TorrentRecord):
         self.__record = record
         self.__info = record.torrent.info
-        self.__total_length = sum(entry.length for entry in self.__info.files)
-
-    def piece_size(self, index: int):
-        """Return a piece's size within the torrent.
-
-        This method can identify the very last piece's size in the torrent.
-        """
-
-        if not 0 <= index < len(self.__info.pieces):
-            raise ValueError("Piece index is outside the torrent")
-
-        return min(
-            self.__info.piece_length,
-            self.__total_length - index * self.__info.piece_length,
-        )
 
     def validate_block(self, index: int, begin: int, length: int):
-        size = self.piece_size(index)
+        try:
+            size = self.__info.piece_size(index)
+        except IndexError as error:
+            raise ValueError("Piece index is outside the torrent") from error
+
         if begin < 0:
             raise ValueError("Block offset must be a non-negative integer")
         if not 0 < length <= 16384:
@@ -109,7 +98,12 @@ class TorrentIO:
             If the size of data is different than the piece expected size.
         """
 
-        if len(data) != self.piece_size(index):
+        try:
+            size = self.__info.piece_size(index)
+        except IndexError as error:
+            raise ValueError("Piece index is outside the torrent") from error
+
+        if len(data) != size:
             raise ValueError("Incomplete piece")
         if hashlib.sha256(data).digest() != self.__info.pieces[index]:
             return False
