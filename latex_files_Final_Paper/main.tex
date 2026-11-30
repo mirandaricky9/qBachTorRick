@@ -58,26 +58,18 @@
 \usepackage{fontspec}
 
 \newacro{⟨acronym⟩}[⟨short name⟩]{⟨full name⟩}
-\acrodef{CPU}{Central Processing Unit}
-\acrodef{V-Cache}{Vertical Cache}
-\acrodef{L1}{Level 1}
-\acrodef{L2}{Level 2}
-\acrodef{L3}{Level 3}
-\acrodef{IPC}{instructions per cycle}
-\acrodef{Hz}{cycles per second}
-\acrodef{CMP}{Chip Multi-Processor}
-\acrodef{TSV}{Through-Silicon Via}
-\acrodef{SRAM}{Static Random Access Memory}
-\acrodef{DRAM}{Dynamic Random Access Memory}
-\acrodef{DDR}{Double Date Rate}
-\acrodef{TDP}{Thermal Design Power}
-\acrodef{bLLC}{big Last Level Cache}
+\acrodef{IPFS}{Interplanetary File System}
+\acrodef{P2P}{Peer-to-Peer}
+\acrodef{DHT}{Distributed Hash Table}
+\acrodef{BEP}{BitTorrent Enhancement Proposal}
+\acrodef{CID}{Content Identifier}
+\acrodef{DAG}{Directed Acyclic Graph}
 
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
 
-\title{CS249: Creating a BitTorrent application with an improved Kademlia implementation\\
+\title{CS249: qBachTorRick: A Trackerless BitTorrent-Style P2P File Sharing System\\
 }
 
 \author{
@@ -106,22 +98,39 @@ BitTorrent, Distributed Hash Table, Kademlia Routing
 \end{IEEEkeywords}
 
 \section{Introduction}
-\label{backgroundinfo}
+\label{intro}
 \input{sections/section1.tex}
 
-\section{Section 2}
+\section{Background}
+\label{background}
 \input{sections/section2.tex}
 
-
-\section{Section 3}
+\section{Related Work}
 \input{sections/section3.tex}
 
-\section{Section 4}
+\section{System Architecture}
 \input{sections/section4.tex}
 
-\section{Conclusion}
+\section{DHT Design and Implementation}
 \input{sections/section5.tex}
 
+\section{Torrent and Peer Wire Protocol}
+\input{sections/section6.tex}
+
+\section{Distribute Systems Properties}
+\input{sections/section7.tex}
+
+\section{Deployment and Experimental Setup}
+\input{sections/section8.tex}
+
+\section{Evaluation and Results}
+\input{sections/section9.tex}
+
+\section{Limitations and Future Work}
+\input{sections/section10.tex}
+
+\section{Conclusion}
+\input{sections/section11.tex}
 
 
 \printbibliography[
