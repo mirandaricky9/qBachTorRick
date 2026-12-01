@@ -1,1 +1,84 @@
-TODO
+% Project Design
+
+% Key Components
+In this section, we provide an overview of the core components of our system and a brief descriptions of their interactions with each other.
+
+\subsection{Key Components}
+
+\textbf{Torrent file}: The Torrent file describes the file (or files) to download.
+The Torrent file has the following layout: (insert UML diagrams for Torrent, InfoDict, FileEntry here)
+
+The \texttt{info} attribute is the most important. It contains the name of the Torrent, piece length, and each piece cryptographic hashes.
+The \texttt{info} dictionary is then hashed into the \textit{infohash}, which acts as the identifier for the Torrent.
+A Torrent file can describe one or multiple files. For brevity, we will consider a Torrent file to only describe one file.
+Our implementation handles both single-file Torrent and multi-file Torrent.
+
+A user wanting to download a file needs to have the Torrent file describing that file.
+The author of the file creates the Torrent file, which they can share with other people via the Internet. The same file may have different Torrent files.
+For example, the Torrent may have different piece length or name, which would result in a different infohash, and therefore are considered different Torrent.
+
+\textbf{Swarm and peers}: A peer is an entity that participate in the exchange of data for a particular torrent.
+A swarm is a group of peers participate in the distribution of a particular torrent.
+Since a swarm is responsible for a torrent, the torrent infohash is also an identifier for the swarm.
+
+In BitTorrent, a peer which has the complete piece for a torrent is called the seeder for that torrent.
+Within a swarm, peers can download and upload pieces.
+They can also discover other peers within the swarm using PEX (Peer Exchange) protocol. The details of PEX is covered in section TBA.
+
+\textbf{\ac{DHT}}: The DHT is used to locate the swarm peers.
+Theoretically, if the user knows where the swarm for the infohash is, they can directly connect to one of the peers to start downloading.
+Since this is not feasible, a service is needed to map the infohash to a list of peers endpoints.
+In this project, we implement the DHT following the Kademlia architecture to focus on the distributed aspect.
+In BitTorrent, trackers act as a centralized service that complement the DHT in looking up peers.
+
+A peer in a torrent swarm can announce itself to the DHT to act as an entry point to the swarm.
+Several nodes (which we informally refer to as index nodes) within the DHT will hold onto this record for a period of time.
+To keep this record, the peer will periodically re-announce to the DHT before the timeout.
+
+For a node to join the DHT, it needs to know at least one other DHT node. Our implementation currently accepts this limitation.
+This can be practically solved by connecting to a domain, which resolves to one of many bootstrapping DHT nodes.
+
+\subsection{Key Algorithms}
+Peer exchange, Kademlia lookup, piece picking (rarest-first).
+
+\textbf{Peer Exchange}: Peer exchange protocol is used within the swarm for a peer to discover more peers.
+This is especially useful when not all known peers have all the pieces for the file.
+A PEX message is sent at intervals. A sample PEX message:
+
+\begin{verbatim}
+{
+    "version": 1,
+    "type": "PEX",
+    "added": [["127.0.0.2", 9002]],
+    "dropped": [["127.0.0.3", 9003]]
+}
+\end{verbatim}
+
+This message describes a peer list change since its last PEX message. If there are no changes, the PEX message is skipped.
+The receiver will receive the message from multiple other peers and update its own peer list accordingly.
+
+\textbf{DHT Lookup}: Each node in the DHT is assigned a randomly generated ID in the same key space as the torrent infohash (m-bit).
+The logical distance between each DHT nodes is determined by the XOR between their DHT ID.
+
+
+\subsection{Design Goals}
+Heterogeneity: OS doesn't matter, can run on containers, VM, etc. API has versioning which helps with potential upgrades.
+
+Openness: the API is documented.
+
+Security: announcement token, pieces are verified against the hashes.
+
+Failure Handling: it is expected for nodes to fail. The failure of one component within a node is contained and logged, preventing crashes.
+
+Concurrency: each node can handle multiple concurrent requests using async.
+
+Quality of Service: ?
+
+Scalability: ?
+
+Transparency: ?
+
+\subsection{Architecture}
+TBA
+
+
