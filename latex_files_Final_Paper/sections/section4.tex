@@ -1,15 +1,20 @@
 % Project Design
-
-% Key Components
 In this section, we provide an overview of the core components of our system and a brief descriptions of their interactions with each other.
 
-\subsection{Key Components}
+\subsection{Key Components and Algorithms}
 
 \textbf{Torrent file}: The Torrent file describes the file (or files) to download.
-The Torrent file has the following layout: (insert UML diagrams for Torrent, InfoDict, FileEntry here)
+The Torrent file has the following layout:
+
+% \begin{figure}[!htbp]
+%     \centering
+%     \includegraphics[width=\columnwidth]{images/uml_torrent_class.png}
+%     \caption{Torrent class layout}
+%     \label{fig:uml_torrent}
+% \end{figure}
 
 The \texttt{info} attribute is the most important. It contains the name of the Torrent, piece length, and each piece cryptographic hashes.
-The \texttt{info} dictionary is then hashed into the \textit{infohash}, which acts as the identifier for the Torrent.
+The \texttt{info} attribute is then hashed into the \textit{infohash}, which acts as the identifier for the Torrent.
 A Torrent file can describe one or multiple files. For brevity, we will consider a Torrent file to only describe one file.
 Our implementation handles both single-file Torrent and multi-file Torrent.
 
@@ -23,26 +28,8 @@ Since a swarm is responsible for a torrent, the torrent infohash is also an iden
 
 In BitTorrent, a peer which has the complete piece for a torrent is called the seeder for that torrent.
 Within a swarm, peers can download and upload pieces.
-They can also discover other peers within the swarm using PEX (Peer Exchange) protocol. The details of PEX is covered in section TBA.
-
-\textbf{\ac{DHT}}: The DHT is used to locate the swarm peers.
-Theoretically, if the user knows where the swarm for the infohash is, they can directly connect to one of the peers to start downloading.
-Since this is not feasible, a service is needed to map the infohash to a list of peers endpoints.
-In this project, we implement the DHT following the Kademlia architecture to focus on the distributed aspect.
-In BitTorrent, trackers act as a centralized service that complement the DHT in looking up peers.
-
-A peer in a torrent swarm can announce itself to the DHT to act as an entry point to the swarm.
-Several nodes (which we informally refer to as index nodes) within the DHT will hold onto this record for a period of time.
-To keep this record, the peer will periodically re-announce to the DHT before the timeout.
-
-For a node to join the DHT, it needs to know at least one other DHT node. Our implementation currently accepts this limitation.
-This can be practically solved by connecting to a domain, which resolves to one of many bootstrapping DHT nodes.
-
-\subsection{Key Algorithms}
-Peer exchange, Kademlia lookup, piece picking (rarest-first).
-
-\textbf{Peer Exchange}: Peer exchange protocol is used within the swarm for a peer to discover more peers.
-This is especially useful when not all known peers have all the pieces for the file.
+They can also discover other peers within the swarm using PEX (Peer Exchange) protocol.
+This is useful when not all known peers have all the pieces for the file.
 A PEX message is sent at intervals. A sample PEX message:
 
 \begin{verbatim}
@@ -57,9 +44,45 @@ A PEX message is sent at intervals. A sample PEX message:
 This message describes a peer list change since its last PEX message. If there are no changes, the PEX message is skipped.
 The receiver will receive the message from multiple other peers and update its own peer list accordingly.
 
+\textbf{\ac{DHT}}: The DHT is used to locate the swarm peers.
+Theoretically, if the user knows where the swarm for the infohash is, they can directly connect to one of the peers to start downloading.
+Since this is not feasible, a service is needed to map the infohash to a list of peers endpoints.
+In this project, we implement the DHT following the Kademlia architecture to focus on the distributed aspect.
+In BitTorrent, trackers act as a centralized service that complement the DHT in looking up peers.
+
+A peer in a torrent swarm can announce itself to the DHT to act as an entry point to the swarm.
+Several nodes (which we informally refer to as index nodes) within the DHT will hold onto this record for a period of time.
+To keep this record, the peer will periodically re-announce to the DHT before the timeout.
+Note that it is not required for a peer to become a DHT node.
+
+For a node to join the DHT, it needs to know at least one other DHT node. Our implementation currently accepts this limitation.
+This can be practically solved by connecting to a domain, which resolves to one of many bootstrapping DHT nodes.
+
 \textbf{DHT Lookup}: Each node in the DHT is assigned a randomly generated ID in the same key space as the torrent infohash (m-bit).
 The logical distance between each DHT nodes is determined by the XOR between their DHT ID.
+Each node keeps a routing table containing multiple buckets. Each bucket contains at most $k$ other nodes (default to 8).
+When there are communications between two nodes, each node will attempt to add a new node or refresh if it is already in the routing table.
 
+When a node search for a particular infohash $H$ within the DHT, at each step, it will ask DHT nodes that are the closest to $H$ according to its routing table.
+If these nodes don't know the peers for $H$, they will return the closest nodes to $H$ according to their routing tables.
+The process repeats until the search exhausts its steps or a list of peers is returned.
+
+\textbf{Piece Picking}: When a peer connect to a swarm, it asks known peers about the availability of the pieces.
+Each peer will respond with a \texttt{BITFIELD} message containing a bitmap, with 1 indicating the peer has the piece and 0 otherwise.
+For example, if a torrent has 4 pieces in total, peer A may respond with a bitmap 1010, indicating it has piece 1 and 3.
+After gathering the bitmaps, a new peer starts requesting those peers for the corresponding pieces.
+The ordering of which piece to download first generally follows rarest-first.
+If only one peer indicates it has a particular piece, then that piece is prioritized to download to avoid losing it.
+When only a few pieces remain, the peer enters the \textit{endgame} stage, which will query multiple other peers for the same in-progress pieces.
+This avoids the download to be stalled by one slow peer.
+
+\subsection{Architecture}
+
+(Maybe use case diagram or activity/state diagram)
+
+(Show and explain diagram containing all components)
+
+(Show and explain sequence diagram)
 
 \subsection{Design Goals}
 Heterogeneity: OS doesn't matter, can run on containers, VM, etc. API has versioning which helps with potential upgrades.
@@ -74,11 +97,6 @@ Concurrency: each node can handle multiple concurrent requests using async.
 
 Quality of Service: ?
 
-Scalability: ?
+Scalability: DHT and swarm is scalable.
 
-Transparency: ?
-
-\subsection{Architecture}
-TBA
-
-
+Transparency: together, the system provides access, location, migration, replication, concurrency, and failure transparency. DHT enables location transparency, swarm enables the rest.
