@@ -29,20 +29,6 @@ Since a swarm is responsible for a torrent, the torrent infohash is also an iden
 In BitTorrent, a peer which has the complete piece for a torrent is called the seeder for that torrent.
 Within a swarm, peers can download and upload pieces.
 They can also discover other peers within the swarm using PEX (Peer Exchange) protocol.
-This is useful when not all known peers have all the pieces for the file.
-A PEX message is sent at intervals. A sample PEX message:
-
-\begin{verbatim}
-{
-    "version": 1,
-    "type": "PEX",
-    "added": [["127.0.0.2", 9002]],
-    "dropped": [["127.0.0.3", 9003]]
-}
-\end{verbatim}
-
-This message describes a peer list change since its last PEX message. If there are no changes, the PEX message is skipped.
-The receiver will receive the message from multiple other peers and update its own peer list accordingly.
 
 \textbf{\ac{DHT}}: The DHT is used to locate the swarm peers.
 Theoretically, if the user knows where the swarm for the infohash is, they can directly connect to one of the peers to start downloading.
@@ -77,12 +63,15 @@ This avoids the download to be stalled by one slow peer.
 
 % \begin{figure}[t]
 %     \centering
-%     \includegraphics[width=0.9\columnwidth]{images/high_level_components.png}
-%     \caption{Components Overview}
-%     \label{fig:components}
+%     \includegraphics[width=0.9\columnwidth]{images/high_level_architecture.png}
+%     \caption{System Overview}
+%     \label{fig:architecture}
 % \end{figure}
 
-Fig.~\ref{fig:components} shows a high-level view of the architecture.
+Fig.~\ref{fig:architecture} shows a simplified view of the architecture of the system. The goal of a user wanting to download a Torrent content is to become a peer for that Torrent swarm.
+Within the swarm, peers communicate with each other to identify peers, learn about piece availabilities, download pieces, and optionally share pieces to other peers.
+The DHT is used for users to locate swarm peers. For a swarm to be discoverable for the DHT, at least one of its peers need to make an announcement to the DHT.
+Note that although the diagram depicts distinct roles between swarm peers and DHT nodes, clients often act as both at the same time.
 
 % \begin{figure}[t]
 %     \centering
@@ -110,26 +99,28 @@ Peers will return \texttt{PIECE} messages along with a block of data for the pie
 This process repeats until all pieces are downloaded. The client then announces to the DHT to make it available as a seeder for future requests (step 22).
 Finally, it reports completion to the user (step 23).
 
+% Explain sharing a file?
+
 % (Elaborate on background operations like DHT idling, reannouncing interval, PEX, KEEP\_ALIVE, which should include state/activity diagram)
 
 \subsection{Design Goals}
 
 In designing this sytem, we address some of the challenges in distributed systems.
 
-\textbf{Heterogeneity}: we rely on middlewares to deal with heterogeneity. This allow us to run the system consisting of various kinds of nodes.
+\textbf{Heterogeneity}: We rely on middlewares to deal with heterogeneity. This allow us to run the system consisting of various kinds of nodes.
 We have tested our system consisting of containers and virtual machines, Linux and MacOS, x86 and ARM, and so on. (Elaborate on the middlewares).
 Furthermore, the communication API has versioning, which helps dealing with differences in API versions, should we decide to upgrade the system.
 
-\textbf{Openness}: to facilitate openness, we document the DHT communication and the peer communication API. This enables interoperability with any other different implementations.
+\textbf{Openness}: To facilitate openness, we document the DHT communication and the peer communication API. This enables interoperability with any other different implementations.
 
 \textbf{Security}: announcement token, pieces are verified against the hashes.
 
-\textbf{Failure Handling}: in our system, we expect for any nodes to fail. In DHT, when a node fails, other nodes will detect it and remove it from the routing table.
+\textbf{Failure Handling}: In our system, we expect for any nodes to fail. In DHT, when a node fails, other nodes will detect it and remove it from the routing table.
 Furthermore, the use of buckets allow nodes to maintain some far away nodes, lowering the chance of network segmentation.
 For peer network, with the use of PEX and partial download, this allows any peers to join and leave without causing failures.
 Within a peer itself, the failure of one component is contained and logged to prevent crashes.
 
-\textbf{Concurrency}: each client can perform multiple concurrent operations.
+\textbf{Concurrency}: Each client can perform multiple concurrent operations.
 We use the asynchronous model (with some occasional threading for disk I/O tasks) to ensure tasks are concurrent and not blocked.
 
 Quality of Service: ?
