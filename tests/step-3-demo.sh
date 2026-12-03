@@ -158,3 +158,5 @@ for f in "$DEMO_DIR"/data/demo-*.bin; do
 done
 echo
 echo "Every line for the same file should show the same hash."
+echo
+echo "When you are done, run tests/step-4-demo.sh"
