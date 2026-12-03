@@ -69,10 +69,13 @@ tofu destroy
 
 ## Contributors
 
-Ricardo:
+Ricardo (35%):
 
-- TBA
+- Implemented the torrent file and client interface.
+- Implemented EC2 instances deployment and setup scripts.
+- Tested the implementations and performed the demo.
 
-Bach:
+Bach (65%):
 
-- TBA
+- Implemented the DHT and swarm communication + maintenance.
+- Implemented file transfer.
