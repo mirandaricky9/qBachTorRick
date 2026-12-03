@@ -1,6 +1,10 @@
 # qBachTorRick
 
-*insert project description here*
+A trackerless BitTorrent-style Peer-to-Peer file sharing system.
+
+## Prerequisites
+
+- Python 3.12+ (tested with Python 3.12)
 
 ## Quickstart
 
@@ -38,9 +42,11 @@ ssh_key_name        = "qbachtorrick"
 ssh_public_key_path = "~/.ssh/qbachtorrick.pub"
 ssh_cidr            = "203.0.113.1/32"
 dht_port            = 6881
+peer_port           = 9000
+peer_cidrs          = ["0.0.0.0/0"]
 ```
 
-Replace `ssh_public_key_path` with the local path to your local SSH key (or create a new keypair). `ssh_cidr` should be your public IP address to allow SSH from your machine to these instances.
+Replace `ssh_public_key_path` with the local path to your local SSH key (or create a new keypair). `ssh_cidr` should be your public IP address CIDR to allow SSH from your machine to these instances. `peer_cidrs` controls which IP addresses should be allowed to connect to DHT and peer port.
 
 Once completed, apply the plan:
 
@@ -61,3 +67,13 @@ To remove these resources:
 ```sh
 tofu destroy
 ```
+
+## Contributors
+
+Ricardo:
+
+- TBA
+
+Bach:
+
+- TBA
