@@ -45,7 +45,7 @@ peer_port           = 9000
 peer_cidrs          = ["0.0.0.0/0"]
 ```
 
-Replace `ssh_public_key_path` with the local path to your local SSH key (or create a new keypair). `ssh_cidr` should be your public IP address CIDR to allow SSH from your machine to these instances. `peer_cidrs` controls which IP addresses should be allowed to connect to DHT and peer port.
+Replace `ssh_public_key_path` with the local path to your SSH public key (or create a new keypair). SSH is allowed only from the public IP of the machine that runs `tofu apply`; it is detected automatically, and running `tofu apply` again updates it if your IP changes. `peer_cidrs` controls which IP addresses may connect to the DHT and peer ports.
 
 Once completed, apply the plan:
 
