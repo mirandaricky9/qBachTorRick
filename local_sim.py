@@ -235,8 +235,8 @@ async def main():
                     reannounce_interval=15),
                 peer_config=config.PeerConfig(
                     port=8000 + i,
-                    torrents_dir=f"./tests/torrent/node{i}",
-                    data_dir=f"./tests/data/node{i}",
+                    torrents_dir=f"./sim_data/torrent/node{i}",
+                    data_dir=f"./sim_data/data/node{i}",
                 ),
             )
             await node.start()

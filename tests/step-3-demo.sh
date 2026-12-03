@@ -25,7 +25,7 @@ DEMO_DIR="${DEMO_DIR:-/tmp/qbt-demo}"
 KEY="${SSH_KEY:-$HOME/.ssh/qbachtorrick}"
 
 if [ ! -f "$DEMO_DIR/home-mac.json" ]; then
-  echo "No macOS node config in $DEMO_DIR. Run test/step-2-demo.sh first." >&2
+  echo "No macOS node config in $DEMO_DIR. Run tests/step-2-demo.sh first." >&2
   exit 1
 fi
 IPS=$(cd "$INFRA_DIR" && tofu output -json public_ips | tr -d '[]"' | tr ',' ' ')

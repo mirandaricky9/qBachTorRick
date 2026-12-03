@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-# NOTE: This assumes the AWS CLI profile "cs249" is configured (aws configure --profile cs249)
+# NOTE: This assumes the AWS CLI profile "bach-guest-admin" is configured (aws configure --profile bach-guest-admin)
 # and that infra/terraform.tfvars exists.
 #
 # Step 0 of the demo (run in the MAIN terminal): set up the whole project on AWS.
 #   1. Checks the tools and files the demo needs.
 #   2. Shows which AWS account and region will be used, and whether the vCPU quota fits.
-#   3. Checks that your current public IP matches ssh_cidr in infra/terraform.tfvars
-#      (SSH is only allowed from that IP), and offers to update it.
+#   3. Shows your public IP (OpenTofu allows SSH from it automatically).
 #   4. Shows and optionally runs: tofu init, tofu plan, tofu apply.
 #   5. Waits until every EC2 instance has finished initializing (SSH answers, boot setup
 #      done, repo cloned).
 # Every step that changes something asks first.
 #
 # Env:  SSH_KEY      private key path (default ~/.ssh/qbachtorrick)
-#       AWS_PROFILE  AWS CLI profile (default cs249)
+#       AWS_PROFILE  AWS CLI profile (default bach-guest-admin)
 set -euo pipefail
 
 INFRA_DIR="$(cd "$(dirname "$0")/../infra" && pwd)"
 TFVARS="$INFRA_DIR/terraform.tfvars"
 KEY="${SSH_KEY:-$HOME/.ssh/qbachtorrick}"
-export AWS_PROFILE="${AWS_PROFILE:-cs249}"
+export AWS_PROFILE="${AWS_PROFILE:-bach-guest-admin}"
 
 ask() {  # ask "question" -> returns 0 for yes
   local reply
@@ -52,14 +51,14 @@ if [ ! -f "$KEY" ] || [ ! -f "$KEY.pub" ]; then
 fi
 echo "  ok       SSH key $KEY"
 if [ ! -f "$TFVARS" ]; then
-  echo "$TFVARS not found. Create it with at least ssh_public_key_path, ssh_cidr," >&2
+  echo "$TFVARS not found. Create it with at least ssh_public_key_path," >&2
   echo "instance_count and aws_region." >&2
   exit 1
 fi
 echo "  ok       $TFVARS"
 
 # --- 2. AWS account, region, quota ---------------------------------------------------
-REGION="us-east-2"   # the demo always runs here (the account's policy blocks the other US regions)
+REGION="us-west-1"
 TFVARS_REGION=$(tfvar aws_region)
 if [ -n "$TFVARS_REGION" ] && [ "$TFVARS_REGION" != "$REGION" ]; then
   echo "  NOTE      terraform.tfvars says aws_region = \"$TFVARS_REGION\"; the demo overrides it with $REGION."
@@ -88,34 +87,11 @@ else
   echo "  (couldn't read the vCPU quota; continuing)"
 fi
 
-# --- 3. Your public IP vs ssh_cidr ------------------------------------------------------
+# --- 3. Your public IP ---------------------------------------------------------------
 echo
-echo "=== 3. Checking your public IP against ssh_cidr ==="
+echo "=== 3. Your public IP ==="
 CURRENT_IP=$(curl -s https://checkip.amazonaws.com | tr -d '[:space:]')
-CONFIGURED=$(tfvar ssh_cidr)
-echo "  current public IP    $CURRENT_IP"
-echo "  ssh_cidr in tfvars   ${CONFIGURED:-(not set)}"
-if [ "$CONFIGURED" = "$CURRENT_IP/32" ]; then
-  echo "  ok       they match"
-else
-  echo "  MISMATCH SSH to the instances will time out from this IP."
-  if ask "Set ssh_cidr = \"$CURRENT_IP/32\" in terraform.tfvars?"; then
-    tmp=$(mktemp)
-    if grep -qE '^[[:space:]]*ssh_cidr[[:space:]]*=' "$TFVARS"; then
-      awk -v cidr="$CURRENT_IP/32" '
-        /^[[:space:]]*ssh_cidr[[:space:]]*=/ { print "ssh_cidr            = \"" cidr "\""; next }
-        { print }' "$TFVARS" > "$tmp"
-    else
-      cat "$TFVARS" > "$tmp"
-      echo "ssh_cidr            = \"$CURRENT_IP/32\"" >> "$tmp"
-    fi
-    cat "$tmp" > "$TFVARS"; rm -f "$tmp"
-    echo "  updated  ssh_cidr = \"$CURRENT_IP/32\""
-    echo "  (If the instances already exist, 'tofu apply' below updates the SSH rule.)"
-  else
-    echo "  left unchanged"
-  fi
-fi
+echo "  $CURRENT_IP  (OpenTofu allows SSH only from this IP; 'tofu apply' updates it if it changes)"
 
 # --- 4. OpenTofu: init, plan, apply ---------------------------------------------------
 cat <<TEXT
@@ -173,8 +149,8 @@ if [ "$not_ready" -eq 0 ]; then
   cat <<TEXT
 All instances are ready. Next:
   infra/start-nodes.sh       # start a node on every instance
-  test/step-1-demo.sh        # in a SECOND terminal: live view of the AWS nodes
-  test/step-2-demo.sh        # back in this terminal: set up the macOS node
+  tests/step-1-demo.sh        # in a SECOND terminal: live view of the AWS nodes
+  tests/step-2-demo.sh        # back in this terminal: set up the macOS node
 TEXT
 else
   echo "Some instances aren't ready. Fix the issue above, then run this script again."

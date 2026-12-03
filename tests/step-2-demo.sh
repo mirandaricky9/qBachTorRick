@@ -47,5 +47,5 @@ may accept incoming connections, click Allow.
 It should list the AWS nodes it knows, by their public IPs:
 $(for ip in $IPS; do echo "  $ip:6881"; done)
 
-When it does, the macOS node is part of the DHT. Continue with test/step-3-demo.sh.
+When it does, the macOS node is part of the DHT. Continue with tests/step-3-demo.sh.
 TEXT

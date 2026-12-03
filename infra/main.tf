@@ -6,11 +6,17 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.4"
+    }
   }
 }
 
 provider "aws" {
-  region = var.aws_region
+  region              = var.aws_region
+  profile             = "bach-guest-admin"
+  allowed_account_ids = ["181786506129"]
 
   default_tags {
     tags = {
@@ -42,14 +48,13 @@ variable "ssh_public_key_path" {
   type        = string
 }
 
-variable "ssh_cidr" {
-  description = "IPv4 CIDR allowed to connect over SSH, such as your public IP followed by /32."
-  type        = string
+# Public IP of the machine running tofu; SSH is allowed only from there.
+data "http" "my_ip" {
+  url = "https://checkip.amazonaws.com"
+}
 
-  validation {
-    condition     = can(cidrnetmask(var.ssh_cidr))
-    error_message = "ssh_cidr must be a valid IPv4 CIDR."
-  }
+locals {
+  my_ip_cidr = "${chomp(data.http.my_ip.response_body)}/32"
 }
 
 variable "dht_port" {
@@ -138,8 +143,8 @@ resource "aws_security_group" "dht" {
 
 resource "aws_vpc_security_group_ingress_rule" "ssh" {
   security_group_id = aws_security_group.dht.id
-  description       = "SSH from the configured administrator network"
-  cidr_ipv4         = var.ssh_cidr
+  description       = "SSH from the machine that ran tofu"
+  cidr_ipv4         = local.my_ip_cidr
   ip_protocol       = "tcp"
   from_port         = 22
   to_port           = 22
@@ -221,3 +226,6 @@ output "private_ips" {
 }
 
 
+output "ssh_allowed_from" {
+  value = local.my_ip_cidr
+}

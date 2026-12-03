@@ -8,3 +8,4 @@ __pycache__/
 /*.json
 torrents/
 data/
+sim_data/
