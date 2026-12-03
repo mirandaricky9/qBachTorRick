@@ -36,11 +36,10 @@ aws_region          = "us-west-1"
 instance_type       = "t3.micro"
 ssh_key_name        = "qbachtorrick"
 ssh_public_key_path = "~/.ssh/qbachtorrick.pub"
-ssh_cidr            = "203.0.113.1/32"
 dht_port            = 6881
 ```
 
-Replace `ssh_public_key_path` with the local path to your local SSH key (or create a new keypair). `ssh_cidr` should be your public IP address to allow SSH from your machine to these instances.
+Replace `ssh_public_key_path` with the local path to your SSH public key (or create a new keypair). SSH is allowed only from the public IP of the machine that runs `tofu apply`; it is detected automatically. If your IP changes, run `tofu apply` again to update the SSH rule.
 
 Once completed, apply the plan:
 
