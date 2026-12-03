@@ -145,8 +145,62 @@ between the AWS nodes as well. Watch PROGRESS in the step-1 view, or type
 PROGRESS <prefix> into the macOS node.
 TEXT
 
+# --- 5b. Watch PROGRESS on every AWS node until each torrent reaches 100% ----------------
+# Every WATCH_INTERVAL seconds, types PROGRESS for each unfinished torrent into each AWS
+# node (visible in the step-1 view), reads the answers back from the node's tmux pane,
+# and prints a summary here. Stops when every node has every torrent; Ctrl-C stops early.
+WATCH_INTERVAL="${WATCH_INTERVAL:-10}"
+pause "Once the macOS node is seeding, watch PROGRESS on every AWS node every ${WATCH_INTERVAL} s until all reach 100%."
+echo "=== 5b. Watching PROGRESS on the AWS nodes (Ctrl-C to stop) ==="
+finished=" "     # space-separated "ip|name" entries that reached 100%
+total_jobs=0
+for ip in $IPS; do
+  while read -r id name pieces; do total_jobs=$((total_jobs + 1)); done <<< "$TORRENTS"
+done
+while true; do
+  done_jobs=0
+  echo "--- $(date +%H:%M:%S)"
+  for ip in $IPS; do
+    keys=""
+    while read -r id name pieces; do
+      case "$finished" in *" $ip|$name "*) continue ;; esac
+      keys="$keys 'PROGRESS ${id:0:8}' Enter"
+    done <<< "$TORRENTS"
+    if [ -n "$keys" ]; then
+      pane=$(ssh -i "$KEY" "ubuntu@$ip" \
+               "tmux send-keys -t qbt$keys; sleep 1; tmux capture-pane -p -J -t qbt -S -300" 2>/dev/null || true)
+    else
+      pane=""
+    fi
+    line="  $ip"
+    while read -r id name pieces; do
+      label=${name#demo-}; label=${label%.bin}
+      case "$finished" in
+        *" $ip|$name "*) line="$line  $label: done"; done_jobs=$((done_jobs + 1)); continue ;;
+      esac
+      # PROGRESS prints "<name>: <have>/<total> pieces (<pct>%)"; take the newest one.
+      latest=$(echo "$pane" | grep -o "[^ ]*: [0-9]*/[0-9]* pieces (" \
+                 | awk -F': ' -v n="$name" '$1 == n { v = $2 } END { print v }')
+      have=${latest%%/*}
+      if [ -n "$latest" ] && [ "$have" = "$pieces" ]; then
+        finished="$finished$ip|$name "
+        done_jobs=$((done_jobs + 1))
+        line="$line  $label: done"
+      else
+        line="$line  $label: ${have:-?}/$pieces"
+      fi
+    done <<< "$TORRENTS"
+    echo "$line"
+  done
+  if [ "$done_jobs" -eq "$total_jobs" ]; then
+    echo "Every AWS node has every torrent (100%)."
+    break
+  fi
+  sleep "$WATCH_INTERVAL"
+done
+
 # --- 6. Optional: verify every copy ---------------------------------------------------
-pause "When every AWS node reaches 100%, verify the copies (SHA-256)."
+pause "Verify the copies (SHA-256)."
 echo "=== 6. SHA-256 of every file ==="
 for f in "$DEMO_DIR"/data/demo-*.bin; do
   name=$(basename "$f")
