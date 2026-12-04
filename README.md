@@ -67,6 +67,23 @@ To remove these resources:
 tofu destroy
 ```
 
+### Demo Scripts
+
+All demo scripts are found in the `tests/` directory. 
+
+`step-0-demo.sh` builds the AWS infrastructure for testing the project by deploying 4x EC2 instances with proper routing for communication. It then clones the repo onto the instance.
+
+`../infra/start-nodes.sh`writes the config files onto each EC2 instance with its public IP and uses node 1 as its bootstrap node. Afterwards, starts the nodes in a TMUX session called "qbt" so that we can later attach to it.
+
+`step-1-demo.sh` attachs to the 4 window panes in read-only mode so that we can see live updates as commands are piped into them.
+
+`step-2-demo.sh` sets up the macOS node by getting the public IP and asking for the TCP port (default is 9000) and the UDP port (default is 6881). It writes the config file and returns the command to run in the termnal to start the node. 
+
+`step-3-demo.sh` is the real demostration of the project, which creates the 4 files of varying sizes locally, gives instructions to add the torrents and announce them via the qBachTorRick instance. Afterwards, copies over the .torrent files to each of the EC2 instances and then downloads them. There is live progress of the download as well.
+`step-verify-sha256.sh` verifies on all nodes that the particular file shares the same SHA-256 checksum across all nodes. 
+
+`step-4-demo.sh` tears down the entire infrastructure built on AWS. 
+
 ## Contributors
 
 Ricardo (35%):
