@@ -1,14 +1,46 @@
 % Torrent Design and Evaluation
+We report the results of the experiment described in Section~\ref{sec:deployment}. All times are wall-clock times taken from the timestamped progress polls and the laptop's clock.
+
 \begin{figure}[!t]
   \centering
   \includegraphics[width=\columnwidth]{images/demo_progress_failure.png}
   \caption{Transfer progress on the four EC2 nodes. Top: the monitoring view
   immediately after node~2 was terminated while downloading the 1~GiB file;
-  the other nodes continue. Bottom: timestamped progress polls. The 1~MiB,
+  the other nodes are left alone. Bottom: timestamped progress polls. The 1~MiB,
   10~MiB, and 100~MiB files completed on every node within about 35~s, and the
-  nodes progressed through the 1~GiB file at nearly identical rates.}
-  \label{fig:progress_failure}
+  nodes progressed through the 1~GiB file at nearly identical rates.}\label{fig:progress_failure}
 \end{figure}
+
+\subsection{Peer Discovery and Replication}
+Every announcement in the experiment across all nodes (laptop and EC2 nodes) for each of the four torrents were acknowledged by both of the replicas it targeted (2/2). Every \texttt{GET\_PEERS} lookup issued by the \texttt{DOWNLOAD} command returned all five peers in the swarm, except for the second residential node, where 6 peers were returned but only 5 were connected to, intentionally done so. Each node connected to every peer it was not connected to. A full mesh was formed between the laptop and the EC2 nodes and peer discovery did not require a tracker nor manual exchange of addresses beyond the single bootstrap node.
+
+\subsection{Transfer Performance}
+\texttt{DOWNLOAD} was issued to the four EC2 nodes and roughly within 35~s, the three smallest files completed downloading. Table~\ref{tab:progress} lists the progress of the 1 GiB file, roughly around 3.3 MiB/s per node. 
+
+\begin{table}[!t]
+\caption{Pieces of the 1~GiB File (512 Pieces of 2~MiB) per Node}
+\label{tab:progress}
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Time} & \textbf{Node 1} & \textbf{Node 2} & \textbf{Node 3} & \textbf{Node 4} \\
+\midrule
+10:07:16 & 26  & 30  & 35  & 39  \\
+10:07:36 & 57  & 60  & 63  & 66  \\
+10:07:52 & 85  & 88  & 91  & 94  \\
+10:08:09 & 113 & 116 & 119 & 122 \\
+10:08:26 & 142 & 145 & 149 & 153 \\
+10:08:45 & 173 & 176 & 179 & 181 \\
+10:09:02 & 201 & 203 & 206 & 209 \\
+10:09:19 & 229 & ---  & ---  & ---  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These rates encapsulate the measurement of the whole swarm. In hindsight, a better recording method would be to record per-connection byte counts in order to determine how much of each node's data came from the laptop and how much came from the other EC2 nodes.
+
+\subsection{Failure and Recovery}
+Node~2 was terminated when its 1~GiB file was 40\% complete. The rest of the nodes continued at the same rate before the failure.
 
 \begin{figure}[!t]
   \centering
@@ -16,15 +48,27 @@
   \caption{Recovery of the terminated node. On restart it rejoins the
   \ac{DHT}, re-announces all four torrents to two replicas each, and finds 208
   of 512 verified pieces already on disk. After \texttt{DOWNLOAD} it
-  reconnects to four peers and completes the file.}
-  \label{fig:node_recovery}
+  reconnects to four peers and completes the file.}\label{fig:node_recovery}
 \end{figure}
+
+Node~2 was restarted after four minutes of being down. (Fig.~\ref{fig:node_recovery}). On startup, the node rejoined the \ac{DHT} through the bootstrap node, re-verified its data against the piece hashes, and re-announced the four torrents. It found the similar progress as before for the 1~GiB file, with 208 of the 512 pieces already on disk (compared to 203, likely due to time between polling and terminating the node). After, the \texttt{DOWNLOAD} command was issued and the node found the four other peers and completed downloading the file.
+
+\subsection{Data Integrity}
+After all the transfers were finished, the SHA-256 checksum of every copy was compared with the original files on the laptop (Fig.~\ref{fig:checksum}). All 16 copies matched, including the 1~GiB file on the node that had failed and recovered. Because each piece is verified against its hash before it is written to the disk, a matching checksum for the whole file is expected whenever every piece has been accepted. The end-to-end check also confirms that the pieces were written to the correct offsets.
 
 \begin{figure}[!t]
   \centering
   \includegraphics[width=\columnwidth]{images/demo_checksum_verify.png}
   \caption{SHA-256 verification of all 16 downloaded copies (four files on four
   EC2 nodes) against the originals on the laptop. Every copy matches,
-  including the 1~GiB file on the node that failed and recovered.}
-  \label{fig:checksum}
+  including the 1~GiB file on the node that failed and recovered.}\label{fig:checksum}
 \end{figure}
+
+\subsection{Local Data Loss and Unreachable Peers}
+When the 1~MiB file was deleted from node~1, a \texttt{RECHECK} command reported 0 of 64 pieces on disk. It then closed the node's connections for that swarm since it could no longer advertise for pieces it did not have. After issuing the \texttt{DOWNLOAD} command, it found six peers, an additional peer coming from the second residential network. Node~1 connected to the four previous peers it had connected to but failed to connect to the new residential node after exceeding the 10~s handshake limit. The second residential network node had announced its home address without port forwarding, so its NAT dropped the incoming connection. The failure only affects that node and not the others. 
+
+
+\subsection{Discussion}
+This experiment demonstrated the behaviors that the system was designed fo which include: trackerless peer discovery through the \ac{DHT}, replicated announcements, concurrent transfer across a mesh of peers, verified data, and failure recovery from a node that failed mid-download. The system also demonstrates eventual consistency as discussed in Section~\ref{sec:background}. One thing to note while node~2 was down was that its announcements remained on the index nodes because the time to expire is 1800~s. If the node did not return within the allotted time, it would have expired. A lookup during the time that the node was down would have returned its endpoint but any peer attempting to connect to it would have failed due to a connection timeout bounded by the handshake timeout limit. The residential node showed the same effect but for a different reason, namely a lack of a port-forwarded TCP connection. The \ac{DHT} records the endpoint that a peer announces but it does not check if the endpoint is reachable.
+
+The results were summarized from a single run on six different nodes. We did not measure per-connection traffic, \ac{DHT} lookup latency, or behavior at a much larger scale due to quota limits tied to the AWS account.
