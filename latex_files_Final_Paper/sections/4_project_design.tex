@@ -1,7 +1,8 @@
 % Project Design
-In this section, we provide an overview of the core components of our system and a brief descriptions of their interactions with each other.
 
 \subsection{Key Components and Algorithms}
+
+In this section, we provide an overview of the core components of our system and a brief descriptions of their interactions with each other.
 
 % \begin{figure}[t]
 %     \centering
@@ -27,23 +28,23 @@ A swarm is a group of peers participate in the distribution of a particular torr
 Since a swarm is responsible for a torrent, the torrent infohash is also an identifier for the swarm.
 
 In BitTorrent, a peer which has the complete piece for a torrent is called the seeder for that torrent.
-Within a swarm, peers can download and upload pieces.
-They can also discover other peers within the swarm using PEX (Peer Exchange) protocol.
+Within a swarm, peers can download and upload pieces via \textit{peer wire protocol}.
+They can also discover other peers within the swarm using \textit{PEX} (Peer Exchange) protocol.
 
 \textbf{\ac{DHT}}: The DHT is used to locate the swarm peers.
 Theoretically, if the user knows where the swarm for the infohash is, they can directly connect to one of the peers to start downloading.
 Since this is not feasible, a service is needed to map the infohash to a list of peers endpoints.
-In this project, we implement the DHT following the Kademlia architecture to focus on the distributed aspect.
+In this project, we implement the Kademlia DHT to focus on the distributed aspect.
 In BitTorrent, trackers act as a centralized service that complement the DHT in looking up peers.
 
 A peer in a torrent swarm can announce itself to the DHT to act as an entry point to the swarm.
-Several nodes (which we informally refer to as index nodes) within the DHT will hold onto this record for a period of time.
+Several nodes (which we informally refer to as \textit{index nodes}) within the DHT will hold onto this record for a period of time.
 Note that it is not required for a peer to become a DHT node.
 
 For a node to join the DHT, it needs to know at least one other DHT node. Our implementation currently accepts this limitation.
 This can be practically solved by connecting to a domain, which resolves to one of many bootstrapping DHT nodes.
 
-\textbf{DHT Lookup}: Each node in the DHT is assigned a randomly generated ID in the same key space as the torrent infohash (m-bit).
+\textbf{DHT Lookup}: Each node in the DHT is assigned a randomly generated ID in the same key space as the torrent infohash (256-bit).
 The logical distance between each DHT nodes is determined by the XOR between their DHT ID.
 Each node keeps a routing table containing multiple buckets. Each bucket contains at most $k$ other nodes (default to 8).
 When there are communications between two nodes, each node will attempt to add a new node or refresh if it is already in the routing table.
@@ -63,7 +64,7 @@ This avoids the download to be stalled by one slow peer.
 
 % \begin{figure}[t]
 %     \centering
-%     \includegraphics[width=0.9\columnwidth]{images/high_level_architecture.png}
+%     \includegraphics[width=\columnwidth]{images/high_level_architecture.png}
 %     \caption{System Overview}
 %     \label{fig:architecture}
 % \end{figure}
@@ -72,6 +73,9 @@ Fig.~\ref{fig:architecture} shows a simplified view of the architecture of the s
 Within the swarm, peers communicate with each other to identify peers, learn about piece availabilities, download pieces, and optionally share pieces to other peers.
 The DHT is used for users to locate swarm peers. For a swarm to be discoverable for the DHT, at least one of its peers need to make an announcement to the DHT.
 Note that although the diagram depicts distinct roles between swarm peers and DHT nodes, clients often act as both at the same time.
+For example, for peer 3 to make an announcement to other DHT nodes, peer 3 itself must also act as a DHT node.
+In the system, DHT communication is implemented with RPC over UDP since they are often lightweight messages.
+On the other hand, peer communication is implemented with TCP for reliable data transfer, especially when transmitting block.
 
 % \begin{figure}[t]
 %     \centering
@@ -81,14 +85,14 @@ Note that although the diagram depicts distinct roles between swarm peers and DH
 % \end{figure}
 
 Fig.~\ref{fig:seq_download} shows how the user interacts with the system. It is assumed the user obtains the Torrent file externally (ie. via the Internet).
-In step 1, the user issues a request to download the Torrent content to the client. Using the \texttt{info} field, the client derives the infohash \textit{H}.
+In step 1, the user issues a request to download the Torrent content to the client. Using the \texttt{info} field, the client derives the infohash $H$.
 The client then connects to the DHT using any known DHT node (step 2 and 3) with a \texttt{PING} message.
 Once successful, the client then performs a \texttt{FIND\_NODE} message on its DHT ID to populate the routing table (step 4).
 
-The client iteratively performs DHT lookup for the infohash \textit{H} (step 6 to 9).
-It repeatedly sends \texttt{GET\_PEERS} message to nodes that are closer to \textit{H}. If a node knows about the peers for \textit{H}, it will return a list of peers endpoints.
-Otherwise, it will return nodes from its routing table that are even close to \textit{H} for the client to query.
-At step 11, \texttt{GET\_PEERS} arrives at one of the index nodes for \textit{H}, which returns a list of peers IP address and port for the swarm.
+The client iteratively performs DHT lookup for the infohash $H$ (step 6 to 9).
+It repeatedly sends \texttt{GET\_PEERS} message to nodes that are closer to $H$. If a node knows about the peers for $H$, it will return a list of peers endpoints.
+Otherwise, it will return nodes from its routing table that are even close to $H$ for the client to query.
+At step 11, \texttt{GET\_PEERS} arrives at one of the index nodes for $H$, which returns a list of peers IP address and port for the swarm.
 
 From step 12 to 15, the client connects to these peers concurrently with \texttt{HANDSHAKE} messages.
 These peers will respond with \texttt{HANDSHAKE}, followed by a \texttt{BITFIELD} message indicating which piece the peer has.
@@ -99,32 +103,138 @@ Peers will return \texttt{PIECE} messages along with a block of data for the pie
 This process repeats until all pieces are downloaded. The client then announces to the DHT to make it available as a seeder for future requests (step 22).
 Finally, it reports completion to the user (step 23).
 
-% Explain sharing a file?
+% \begin{figure}[t]
+%     \centering
+%     \includegraphics[width=0.9\columnwidth]{images/seq_diagram_announce_torrent.png}
+%     \caption{Announce/Publish Sequence}
+%     \label{fig:seq_announce}
+% \end{figure}
 
-% (Elaborate on background operations like DHT idling, reannouncing interval, PEX, KEEP\_ALIVE, which should include state/activity diagram)
+Fig.~\ref{fig:seq_announce} shows how a user may share a new file to the system.
+Given the file (or files), the client will split files into pieces, hash them, and generate the infohash $H$ (step 1 to 4).
+The client will write the resulting \texttt{.torrent} file to disk. Next, the client joins the DHT and lookup for peers for $H$, following the same sequence as described earlier (step 6 to 11).
+The search stops when the lookup returns nodes further away from $H$ or nodes that have already been queried (step 12 and 13).
+At this point, the client will choose several nodes that are the closest to $H$ (for redundancy) to send the \texttt{ANNOUNCE} message containing $H$ and the peer port (step 14).
+This peer port will be used as the endpoint for peer communication. The nodes receiving the \texttt{ANNOUNCE} will act as index nodes for $H$.
+They will store the mapping of $H$ and the client's IP address along with its peer port so later lookup can get these entries.
+The announcement is now finished. The user may share the torrent file (created at step 5) to other users.
+
+When a DHT node responds to the \texttt{GET\_PEERS} requests, it also include an announcement token.
+This token is a HMAC-SHA256 generated from the IP of the requester with the default valid interval of 5 to 10 minutes.
+When a DHT node wants to announce to an index node, it needs to include the index node's announcement token as part of the \texttt{ANNOUNCE} request.
+This is to prevent an attacker from spoofing the IP and make a separate announcement, pointing to an unavailable peer port.
+When other clients encounter this announcement, they would attempt to make a peer connection, which eventually fails, generating unnecessary traffic.
+The announcement token assumes the attacker can't intercept the response to \texttt{GET\_PEERS}.
+
+\subsection{Maintenance}
+
+In this section, we describe some background interactions to maintain the system.
+
+% \begin{figure}[t]
+%     \centering
+%     \includegraphics[width=\columnwidth]{images/activity_diagram_bucket_add.png}
+%     \caption{Algorithm for adding a node to the routing table}
+%     \label{fig:bucket_add}
+% \end{figure}
+
+\textbf{Bucket maintenance}: Initially, the DHT contains one bucket spanning the entire 256-bit ID space.
+Each bucket maintains an active list of nodes and a backup list of nodes, each with $k$ capacity.
+When a DHT node receives a DHT message from another node, it records the node's ID into its routing table. This process is shown in Fig.~\ref{bucket_add}.
+When the bucket is splitted, its children will inherit the active and backup lists according to their range.
+For example, the initial bucket can contains IDs within $[0, 2^{256})$. When the bucket is splitted, the children will contain IDs within $[0, 2^{255})$ and $[2^{255}, 2^{256})$.
+Since the algorithm also checks whether the bucket to be splitted can also contains the local DHT ID, the algorithm tends to split buckets close to itself.
+
+A bucket is considered "stale" if it hasn't added or refresh the last seen timer of any nodes in its active list for a period of time \texttt{refresh\_interval} (default to 900 seconds).
+If a bucket is stale, the DHT node will schedule a \texttt{FIND\_NODE} for a random ID within the bucket range.
+This allows the bucket to add new (potentially farwaway) nodes to avoid network partition.
+
+\textbf{Routing table maintenance}: Each DHT node maintains an "activity" threshold \texttt{idle\_threshold} (default to 30 seconds).
+When a DHT node receives a DHT message from another node, it updates the node's last seen timer.
+At every DHT maintenance interval (default to 10 seconds), if it detects a node has not been seen for \texttt{idle\_threshold} seconds, it schedules a \texttt{PING} to that node.
+
+If a DHT node sends a DHT message to another node and fails to receive a respond in time (including \texttt{PING}), the node failure counter is incremented by 1.
+If this counter reaches or exceed the failure threshold (default to 3), the node is removed from the routing table.
+On the next DHT maintenance, the routing table will promote nodes from the backup list.
+
+\textbf{Refresh announcement}: When a peer sends \texttt{ANNOUNCE} to index nodes, these index nodes will return a successfull response with a TTL (Time-To-Live) for that announcement (default to 1800 seconds).
+If these nodes don't receive another \texttt{ANNOUNCE} message for the same swarm from the same peer before the announcement expires, they will evict the peer from its list of endpoints.
+The peer is responsible for re-announcing its swarm membership to the DHT network before the previous announcement expires.
+This is done in the interval \texttt{reannounce\_interval} (default to 600 seconds).
+
+\textbf{PEX}: A PEX message is sent at intervals (default to 60 seconds). Below is a sample PEX message:
+
+\begin{verbatim}
+{
+    "version": 1,
+    "type": "PEX",
+    "added": [["127.0.0.2", 9002]],
+    "dropped": [["127.0.0.3", 9003]]
+}
+\end{verbatim}
+
+This message describes a peer list change since its last PEX message. If there are no changes, the PEX message is skipped.
+Each list has a limit of 50 peer endpoints. Either can be empty.
+The receiver will receive the message from multiple other peers and update its own peer list accordingly.
+
 
 \subsection{Design Goals}
 
 In designing this sytem, we address some of the challenges in distributed systems.
 
-\textbf{Heterogeneity}: We rely on middlewares to deal with heterogeneity. This allow us to run the system consisting of various kinds of nodes.
-We have tested our system consisting of containers and virtual machines, Linux and MacOS, x86 and ARM, and so on. (Elaborate on the middlewares).
-Furthermore, the communication API has versioning, which helps dealing with differences in API versions, should we decide to upgrade the system.
+\textbf{Heterogeneity}: We built our protocols on top of TCP and UDP, which abstract some of the hardware and architectural differences.
+We also use middlewares to encode and decode messages into bytes in an agreed-upon format.
+For example, for peer wire protocol, we encode the JSON payload into bytes, then include a big-endian header indicating how many bytes to expect.
+This allows the receiver to know exactly how many bytes to read for the message.
+The use of middlewares allow us to run the system consisting of various kinds of nodes.
+We have tested our system consisting a mix of containers and virtual machines, Linux and MacOS, x86 and ARM, and so on.
+Furthermore, all communication protocols (DHT protocol, peer wire protocol, PEX protocol) has versioning.
+In the future, if we modify the protocol, versioning allows us to handle a mix of legacy and newer protocols.
 
 \textbf{Openness}: To facilitate openness, we document the DHT communication and the peer communication API. This enables interoperability with any other different implementations.
 
-\textbf{Security}: announcement token, pieces are verified against the hashes.
+\textbf{Security}: When a piece is downloaded in full, before writing to disk, the client verifies the hash of the piece with the hash defined in the torrent file.
+This prevent malformed and malicious downloads. However, this doesn't protect the user from using a malicious torrent file.
+The system also uses announcement token to provide a small protection against IP spoofing attacks.
 
-\textbf{Failure Handling}: In our system, we expect for any nodes to fail. In DHT, when a node fails, other nodes will detect it and remove it from the routing table.
-Furthermore, the use of buckets allow nodes to maintain some far away nodes, lowering the chance of network segmentation.
-For peer network, with the use of PEX and partial download, this allows any peers to join and leave without causing failures.
-Within a peer itself, the failure of one component is contained and logged to prevent crashes.
+\textbf{Failure Handling \& Fault Tolerant}: The system is built on DHT and swarm network.
+In DHT, when a node fails, other nodes will detect it via the lack of response exceeding the \texttt{idle\_threshold}.
+The node will then fails the \texttt{PING} probe, which is subsequently then removed from the routing tables.
+Furthermore, the use of buckets allow nodes to maintain some distant nodes, lowering the chance of network segmentation.
+For the swarm network, with the use of PEX and partial download, this allows any peers to join and leave without causing failures.
+Within a peer itself, failures are logged and isolated to each component so they do not crash the entire program.
 
-\textbf{Concurrency}: Each client can perform multiple concurrent operations.
-We use the asynchronous model (with some occasional threading for disk I/O tasks) to ensure tasks are concurrent and not blocked.
+\textbf{Concurrency}: Each node and peer is implemented using the asynchronous architecture. This allows them to handle concurrent connections.
+For disk I/O tasks (such as reading or writing a piece), we use threads to avoid excessive blocking.
 
-Quality of Service: ?
+We use locks to ensure the \texttt{BITFIELD} message is sent before other peer messages (aside from \texttt{HANDSHAKE}).
+We also use a write lock to ensure one coroutine write the peer TCP message at a time.
 
-\textbf{Scalability}: DHT and swarm is scalable.
+In most cases, each piece may request only one peer, and pieces are isolated, so consistency is ensured.
+During endgame, a piece may request multiple peers at the same time. When a peer completes the piece first, the system cancels the buffer for other peers.
+These happens without interruption, preventing peers from overwriting completed piece.
 
-\textbf{Transparency}: together, the system provides access, location, migration, replication, concurrency, and failure transparency. DHT enables location transparency, swarm enables the rest.
+\textbf{Consistency}: TBA
+
+\textbf{Scalability}: the peer discovery is based on Kademlia DHT, so most operations such as join, leave, and lookup are expected to be $O(\log n)$ for n nodes \cite{KademliaOG} (assuming routing tables are well-populated).
+By default, lookup traffic is limited to at most 256 RPCs, with up to 3 concurrent outstanding requests at a time, and each payload is capped at 1200 bytes.
+It is worth noting that since lookup is $O(\log n)$, for a system with 1 million nodes, the average lookup takes around 20 steps. Therefore, the maximum of 256 RPCs is hardly ever reached.
+
+For peer communication, the system has a 33\% bytes overhead for \texttt{PIECE} messages. This is because we use JSON for our protocol instead of bytes, so we need to encode the data in Base64.
+The system limits the block size to at most 16 KiB per request with up to 8 concurrent outstanding requests, resulting in a ceiling of 128 KiB for the request window.
+The system also has an overhead for \texttt{BITFIELD}. Starting in Python 3.11, there is a limit to how large an integer can be for converting into string \cite{PythonIntConversionLimit}.
+When serializing Python \texttt{dict} into JSON, the bitmap in the \texttt{BITFIELD} is converted into string. If the torrent has 15000+ pieces, this result in a number exceeding the limit.
+Therefore, we encode the bitmap as a Base64 string instead. For smaller bitmaps, this cause a large overhead.
+A bitmap of 100 pieces needs 13 bytes, but with the Base64 overhead, this is 67 bytes instead, a 415\% overhead.
+This is less severe as the number of pieces increases. A bitmap of 10000 pieces needs 1250 bytes, with 1715 bytes for Base64 encoding, a 37.2\% overhead.
+Despite this, the \texttt{BITFIELD} is sent at most once per connection, so its overhead is more acceptable compared to the \texttt{PIECE}'s 33\% overhead for every message.
+
+The system performs PEX every 60 seconds and only reports changes. When the churn rate is low, PEX traffic is insignificant to non-existent.
+However, PEX traffic is sent to all active connections, so if each peer has $n$ connections, there will be $n$ PEX messages each.
+In a swarm of $m$ peers, this will be $mn$ messages per PEX round.
+In practice, as peers usually hold multiple pieces, the number of connections $n$ will be lower, keeping the PEX traffic reasonable.
+
+\textbf{Transparency}: The Torrent files provide location and access transparency. It hides from the user how the data is stored and where it is stored.
+The swarm provides replication, concurrency, and migration transparency. Within the swarm, the user doesn't know whether a piece is replicated or moved.
+The system also hides from the user that there may be multiple other clients accessing the piece concurrently.
+The DHT enables location transparency, as it is a service that maps the torrent infohash to where the torrent content is stored.
+Finally, both the DHT and swarm provides failure transparency. Nodes (or peers) may join and leave without letting the user know.
