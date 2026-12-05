@@ -16,7 +16,20 @@ Three extensions have been made to the BitTorrent Protocol since \ac{BEP}~3, one
 \subsection{Kademlia}
 Kademlia~\cite{Kademlia} is a \ac{DHT} where nodes and keys have a 160-bit identifier and the distance between two identifiers $x$ and $y$ is found through the bitwise exclusive-or operation (XOR), $d(x,y) = x \oplus y$. As mentioned by \citeauthor{Kademlia}, XOR is symmetric, satisfies the triangle inequality, and in addition, is \textit{unidirectional}, i.e. for any point $x$ and distance $\Delta$, there exists exactly one $y$ that satisfies $d(x,y)=\Delta$. This means that lookups for the same key, that have different starting points, converge along the same path.
 
-Each node keeps a routing table of \textit{$k$-buckets}. For any bucket $i$, where $0 \leq i < 160$, it keeps up to $k$ contacts whose distance from the node lies between $[2^i, 2^{i+1})$. This means that a node knows many contacts near itself but as the distance increases, fewer become known. The contacts are ordered by most recently seen and when a bucket is full and a new contact appears, the bucket pings the least recently seen 
+Each node keeps a routing table of \textit{$k$-buckets}. For any bucket $i$, where $0 \leq i < 160$, it keeps up to $k$ contacts whose distance from the node lies between $[2^i, 2^{i+1})$. This means that a node knows many contacts near itself but as the distance increases, fewer become known. The contacts are ordered by most recently seen and when a bucket is full and a new contact appears, the bucket pings the least recently seen contact and only evicts it if it fails to reply. This operates on the assumption that nodes who have been online longer are more likely to remain online, in addition to making the routing table resistant to flooding by newly created identities\cite{Kademlia}.
+
+Within Kademlia, there are four \acp{RPC}: \texttt{PING}, \texttt{STORE}, \texttt{FIND\_NODE}, and \texttt{FIND\_VALUE}. The lookup is implemented recursively. Any lookup for a key starts with the $k$ closest contacts and queries a subset, $\alpha$, of them at the same time. Each response returns the $k$ contacts closest to the key that the responder knows and the cycle continues until all the original $k$ closest contacts respond. 
+
+\subsection{The BitTorrent DHT}
+BitTorrent adapts Kademlia in \ac{BEP}~5\cite{BEP5}. BitTorrent adopts a $k=8$ bucket size, node IDs are chosen at random from the same 160-bit space as the infohash, and a bucket splits only when it is full and contains the node's own ID, otherwise any new contacts are discarded unless it is able to evict a node that has gone bad. Messages use BitTorrent KRPC protocol which is an RPC mechanism that consists of bencoded dictionaries sent over UDP. Contacts have 3 separate classifications for liveness: \textit{good} where a node has responded to one of our queries, \textit{questionable} where there has been 15 minutes of inactivity, and \textit{bad} when it fails to respond to multiple queries in a row. Any bucket that has not changed in 15 minutes is refreshed by looking up a random ID within its range.
+
+The \ac{DHT} for BitTorrent stores the peer contact information and instead of using \texttt{STORE} and \texttt{FIND\_VALUE}, it replaces them with four queries define as: \texttt{ping}, \texttt{find\_node}, \texttt{get\_peers}, and
+\texttt{announce\_peer}. A \texttt{get\_peers} query has two arguments, the ID containing the node ID of the querying node and the infohash. When querying infohash, it either returns the peers that the responder knows for that torrent or the closest nodes to the infohash. With each \texttt{get\_peers} response, a \textit{token} is included, which the requester must use for a future \texttt{announce\_peer} query. The token is computed by hashing the requester's IP address with a secret that changes every five minutes. Tokens with secrets that are up to ten minutes old are accepted. This prevents malicious hosts from signing up other hosts for torrents and, more generally, nodes from annoucing arbitrary addresses to nodes it never made contact with. 
+
+\subsection{BitTorrent and the CAP Theorem}
+Recall that the CAP theorem refers to consistency (every read receives the most recent write or an error), availability (every request received by a non-failing node results in a response), and partition tolerance (the system continues to operate regardless of any number of messages that are dropped between nodes). No distributed data store can provide more than two properties. Since BitTorrent operates in a wide-area network, we know that network partitions must be tolerated, as do all other distributed systems. BitTorrent chooses availability and settles for eventual consistency. It does this with its \ac{DHT} by: replicating peer lists across several nodes without coordination, replicas answering queries from its own local state, and entries being removed via a timeout or expiry procedure as opposed to deletion. 
+
+Because of these tradeoffs, two nodes can return different peer lists for the same torrent and a peer that has left can remain listed in peer lists until its entry expires. Trying to connect to an old entry only results in a failed connection attempt and the peer wire protocol ensures that the pieces downloaded are verified independently.
 
 
 \subsection{Departures from the Standard Protocols}
@@ -31,14 +44,14 @@ qBachTorRick follows the structure of \ac{BEP}~3 and \ac{BEP}~5. Table~\ref{tab:
 \toprule
 \textbf{Aspect} & \textbf{BitTorrent (BEP 3/5)} & \textbf{qBachTorRick} \\
 \midrule
-Identifier size     & 160-bit                    & 256-bit \\
-Piece and info hash & SHA-1 (SHA-256 in BEP 52)  & SHA-256 \\
-DHT messages        & Bencoded KRPC over UDP     & JSON RPC over UDP \\
-DHT bucket size $k$ & 8                          & 8 \\
-Announce token      & Hash of IP and rotating secret & HMAC-SHA256 of IP and time window \\
-Peer messages       & Binary, length-prefixed    & JSON, length-prefixed \\
-Choking             & Tit-for-tat                & Not implemented \\
-Peer discovery      & Tracker, DHT, PEX          & DHT, PEX \\
+Identifier size     & 160-bit                    & 256-bit \\[5pt]
+Piece and info hash & SHA-1 (SHA-256 in BEP 52)  & SHA-256 \\[5pt]
+DHT messages        & Bencoded KRPC over UDP     & JSON RPC over UDP \\[5pt]
+DHT bucket size $k$ & 8                          & 8 \\[5pt]
+Announce token      & Hash of IP and rotating secret & HMAC-SHA256 of IP and time window \\[5pt]
+Peer messages       & Binary, length-prefixed    & JSON, length-prefixed \\[5pt]
+Choking             & Tit-for-tat                & Not implemented \\[5pt]
+Peer discovery      & Tracker, DHT, PEX          & DHT, PEX \\[5pt]
 \bottomrule
 \end{tabular}
 \end{table}
