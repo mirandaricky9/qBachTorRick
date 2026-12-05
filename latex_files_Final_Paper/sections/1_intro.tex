@@ -13,7 +13,7 @@ Historically, proposals and implementations of critical features of BitTorrent h
 
 \textbf{Objective.} This paper presents \textit{qBachTorRick}, a prototype trackerless BitTorrent-style file sharing system developed for our Distributed Systems course at San Jos\'e\ State University. We implemented the \ac{DHT}, the peer wire protocol, and the torrent format in Python instead of relying on existing libraries such libtorrent, which is used by other projects like qBittorrent and Deluge. The implementation of this project required us to address storage and retrieval through hashed keys, nodes joining and leaving the swarm, routing, replication and fault tolerance, and encryption and authentication. Section~\ref{sec:properties} connects each of the requirements to the portion of the project that implements it. We also address the areas that are only partially implemented.
 
-\textbf{Implementation} The main implementations of this project are the following:
+\textbf{Implementation.} The main implementations of this project are the following:
 \begin{itemize}
     \item A Kademlia \ac{DHT} with 256-bit identifiers that is built on asynchronous UDP with a JSON remote procedure call protocol. The protocol currently supports \texttt{PING}, \texttt{FIND\_NODE}, \texttt{GET\_PEERS}, and \texttt{ANNOUNCE}. It includes bucket splitting, backup contacts, liveness probing, and periodic bucket refresh.
     \item Replication of swarm registration: each peer announces itself to a list of nodes closest to the swarm identifier, entries expire after a time-to-live (set to 30 minutes for this project) unless it is re-announced, and announcements require a rotating, address-bound token.

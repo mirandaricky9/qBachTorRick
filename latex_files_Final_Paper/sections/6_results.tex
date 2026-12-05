@@ -1,2 +1,30 @@
 % Torrent Design and Evaluation
-TODO
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/demo_progress_failure.png}
+  \caption{Transfer progress on the four EC2 nodes. Top: the monitoring view
+  immediately after node~2 was terminated while downloading the 1~GiB file;
+  the other nodes continue. Bottom: timestamped progress polls. The 1~MiB,
+  10~MiB, and 100~MiB files completed on every node within about 35~s, and the
+  nodes progressed through the 1~GiB file at nearly identical rates.}
+  \label{fig:progress_failure}
+\end{figure}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/demo_node_recovery.png}
+  \caption{Recovery of the terminated node. On restart it rejoins the
+  \ac{DHT}, re-announces all four torrents to two replicas each, and finds 208
+  of 512 verified pieces already on disk. After \texttt{DOWNLOAD} it
+  reconnects to four peers and completes the file.}
+  \label{fig:node_recovery}
+\end{figure}
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/demo_checksum_verify.png}
+  \caption{SHA-256 verification of all 16 downloaded copies (four files on four
+  EC2 nodes) against the originals on the laptop. Every copy matches,
+  including the 1~GiB file on the node that failed and recovered.}
+  \label{fig:checksum}
+\end{figure}

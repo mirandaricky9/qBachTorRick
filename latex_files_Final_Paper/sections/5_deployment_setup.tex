@@ -1,2 +1,73 @@
-% DHT Design and Evaluation
-TODO
+% Deployment and Experimental Setup
+In this section, we cover the deployment and experimental setup for the project. We evaluated qBachTorRick in two different environments as we were implementing the project: a local simulation of several nodes on one machine, and an AWS deployment that combined AWS EC2 instances with two nodes on two different residential networks.
+
+\subsection{Implementation}
+The project is written in Python~3.12 using only the standard library. Any networking calls use \texttt{asyncio}: the \ac{DHT} runs over UDP, with a default port of 6881, and peer connections run over TCP, with a default port of 9000. Disk reads and writes are run in worker threads so that they do not block the event loop. 
+
+Each process runs one node, which simultaneously acts as both a \ac{DHT} node and a swarm peer. A node is started from a configuration file that is written in JSON. The configuration file contains the ip address it advertises, the UDP \ac{DHT} port, the TCP peer port, its torrents and data directories, and the address of a bootstrap node if one exists. Once the process is started, the node accepts commands from a console which include: \texttt{CREATE\_TORRENT}, \texttt{ADD\_TORRENT}, \texttt{ANNOUNCE}, \texttt{DOWNLOAD}, \texttt{PROGRESS}, and \texttt{RECHECK}. If a node restarts, it reloads the torrents that are found on its disk, counts the pieces that are already present and verified, and re-announces every torrent it holds.
+
+\subsection{Local Simulation}
+While developing the project, we created a \texttt{local\_sim.py} file that simulated five nodes in one process. They each were bound to their own loopback address (\texttt{127.0.0.1} to \texttt{127.0.0.5}) with different \ac{DHT} and peer ports. The first node creates the network and subsequent nodes randomly choose a running node to bootstrap from. Local simulation also modifies the re-announcement interval and registration TTL variables to 15~s and 20~s so that we can observe the calls more readily.
+
+\subsection{AWS Deployment}
+The cloud deployment runs on Amazon EC2 in the \texttt{us-west-1} and is defined as infrastructure as code using a Terraform configuration file that is applied with OpenTofu. The configuration created a dedicated VPC (\texttt{10.0.0.0/16}) with one public subnet, an internet gateway, and four \texttt{t3.micro} EC2 instances (2 vCPUs, 1~GiB memory) running Ubuntu~24.04. CPU credits were set to \textit{standard} so that sustained load was throttled to avoid any extra billing. A security group was made to allow all traffic between the instances, allow the \ac{DHT} and peer port to be from configurable address ranges, and allow SSH only from the IP address of the machine that applied the configuration, which is detected automatically upon launch.
+
+At boot, each instance installs the necessary dependencies as well as clones the project's repository. A start-up script, \texttt{start-nodes.sh}, then writes each node's configuration with the instance's public address, appoints the first instance as the bootstrap node for the other three, and starts each node in a detached terminal session (\texttt{tmux}) so that its console can be driven remotely. A monitoring view attaches all four instances in one terminal in read-only mode to monitor live progress. The entire deployment is created and destroyed with single commands (\texttt{tofu plan, build, destroy}) and a teardown script that checks the account for any leftover resources.
+
+\subsection{Network Topology}
+The network during the experimental setup consisted of four EC2 instances, a macOS laptop (ARM) running on a residential network with a peer port specified and port-forwarded, and a second residential node with no peer port port-forwarded. The laptop used a commercial VPN that forwarded a TCP port, so the VPN's IP address and forwarded port were advertised and used as the peer endpoint. This allows for the laptop to become reachable even though it sits behind a NAT. The laptop joined the \ac{DHT} through the first EC2 node, like the other EC2 nodes, and acted as the initial seeder. The second residential node, which was also a laptop, joined the \ac{DHT} and announced itself without any port forwarding, so the only connections it could make were the ones that it opened itself (such as running a \texttt{DOWNLOAD} command). This topology consisted of different host types (macOS on ARM64 and Linux on x86-64), WAN links between residential and cloud networks, and a peer that was unable to make any connections.
+
+\begin{table}[!t]
+\caption{Test Files}
+\label{tab:workload}
+\centering
+\begin{tabular}{@{}rrr@{}}
+\toprule
+\textbf{File size} & \textbf{Piece length} & \textbf{Pieces} \\
+\midrule
+1~MiB    & 16~KiB  & 64  \\
+10~MiB   & 16~KiB  & 640 \\
+100~MiB  & 128~KiB & 800 \\
+1~GiB    & 2~MiB   & 512 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Procedure}
+The experiment was driven by a set of scripts and proceeded in four phases.
+
+\textbf{Distribution.} The laptop created four files of varying sizes specified in~\ref{tab:workload} and created a torrent for each file. It then announced itself in each of the four swarms. The 
+
+
+\begin{table}[!t]
+\caption{Configuration Parameters}
+\label{tab:params}
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+Bucket size $k$                      & 8 \\
+Lookup concurrency $\alpha$          & 3 \\
+Announce replicas                    & 2 \\
+RPC timeout                          & 2~s \\
+Failures before removal              & 3 \\
+Idle threshold before probe          & 30~s \\
+Bucket refresh interval              & 900~s \\
+Registration TTL                     & 1800~s (20~s in simulation) \\
+Re-announce interval                 & 600~s (15~s in simulation) \\
+Token rotation interval              & 300~s \\
+\midrule
+Block size                           & 16~KiB \\
+Outstanding requests per peer        & 8 \\
+Active pieces per swarm              & 8 \\
+Request timeout                      & 15~s \\
+Endgame threshold                    & 32 blocks \\
+Peers per block in endgame           & 2 \\
+Keep-alive / receive timeout         & 30~s / 90~s \\
+\ac{PEX} interval                    & 60~s \\
+Handshake timeout                    & 10~s \\
+\bottomrule
+\end{tabular}
+\end{table}
