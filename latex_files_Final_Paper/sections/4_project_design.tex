@@ -27,7 +27,7 @@ For example, a torrent may have a different piece length or name, which results 
 A swarm is a group of peers that participate in the distribution of a particular torrent.
 Since a swarm is responsible for a torrent, the torrent infohash is also an identifier for the swarm.
 
-In BitTorrent, a peer that has the complete piece for a torrent is called a seeder for that torrent.
+In BitTorrent, a peer that has all pieces for a torrent is called a seeder for that torrent.
 Within a swarm, peers can download and upload pieces via the \textit{peer wire protocol}.
 They can also discover other peers within the swarm using the \textit{PEX} (Peer Exchange) protocol.
 
@@ -144,11 +144,11 @@ When a bucket is split, its children inherit the active and backup entries accor
 For example, the initial bucket can contain IDs within $[0, 2^{256})$. When the bucket is split, the children can contain IDs within $[0, 2^{255})$ and $[2^{255}, 2^{256})$.
 Because the algorithm also checks whether the bucket to be split contains the local DHT ID, it tends to split buckets close to that ID.
 
-A bucket is considered "stale" if it has neither added an active node nor refreshed an active node's last-seen time within the \texttt{refresh\_interval} (900 seconds by default).
+A bucket is considered ``stale'' if it has neither added an active node nor refreshed an active node's last-seen time within the \texttt{refresh\_interval} (900 seconds by default).
 If a bucket is stale, the DHT node schedules a \texttt{FIND\_NODE} for a random ID within the bucket's range.
 This allows the bucket to add new, potentially distant nodes to avoid network partitioning.
 
-\textbf{Routing table maintenance}: Each DHT node maintains an "activity" threshold, \texttt{idle\_threshold} (30 seconds by default).
+\textbf{Routing table maintenance}: Each DHT node maintains an activity threshold, \texttt{idle\_threshold} (30 seconds by default).
 When a DHT node receives a DHT message from another node, it updates that node's last-seen time.
 At each DHT maintenance interval (10 seconds by default), the node schedules a \texttt{PING} if it detects a contact that has not been seen for \texttt{idle\_threshold} seconds.
 
@@ -221,7 +221,8 @@ As discussed earlier, blocks and pieces do not overwrite one another. Every comp
 
 \textbf{Scalability}: Peer discovery is based on a Kademlia DHT, so most operations, such as joining, leaving, and looking up peers, are expected to be $O(\log n)$ for $n$ nodes \cite{Kademlia}, assuming the routing tables are well populated.
 By default, lookup traffic is limited to at most 256 RPCs, with up to 3 concurrent outstanding requests at a time, and each payload is capped at 1200 bytes.
-It is worth noting that since lookup is $O(\log n)$, for a system with 1 million nodes, the average lookup takes around 20 steps. Therefore, the maximum of 256 RPCs is hardly ever reached.
+It is worth noting that since lookup is $O(\log n)$, for a system with 1 million nodes, the average lookup under favorable routing conditions takes around 20 steps.
+Therefore, the maximum of 256 RPCs is hardly ever reached.
 
 For peer communication, the system incurs a 33\% overhead in bytes for \texttt{PIECE} messages. This is because our JSON protocol requires us to encode the bytes in Base64.
 The system limits the block size to 16 KiB per request and allows up to 8 outstanding requests, resulting in a ceiling of 128 KiB for the request window.
