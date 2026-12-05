@@ -1,11 +1,11 @@
 % Implementation Details
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/architecture_style.png}
-%     \caption{Classes Overview}
-%     \label{fig:classes}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/architecture_style.png}
+    \caption{Classes Overview}
+    \label{fig:classes}
+\end{figure}
 
 Fig.~\ref{fig:classes} shows how the classes are organized within the project. The project follows a layered architecture overall, with some event-driven interactions.
 The lowest-level classes (\texttt{UDPTransport}, \texttt{TCPTransport}, and \texttt{TorrentIO}) abstract away the details of communication and provide only callbacks and helpers for higher-level classes.
@@ -22,12 +22,12 @@ Finally, \texttt{SwarmManager} also creates a \texttt{TransferCoordinator}. This
 It will schedule necessary \texttt{REQUEST} messages and handle incoming \texttt{PIECE} messages to complete the file locally.
 \texttt{TransferCoordinator} uses \texttt{TorrentIO} for reading, verifying, and writing pieces to disk without blocking.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/classes_dht.png}
-%     \caption{DHT Classes Overview}
-%     \label{fig:classes_dht}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/classes_dht.png}
+    \caption{DHT Classes Overview}
+    \label{fig:classes_dht}
+\end{figure}
 
 Fig.~\ref{fig:classes_dht} shows the class diagrams for the DHT side.
 Note that \texttt{RPCClient} requires callbacks for \texttt{on\_valid\_response} (upon receiving a successful response from another DHT node) and \texttt{on\_delivery\_error} (upon failing to send a message to another DHT node).
@@ -36,12 +36,12 @@ The same handler is passed to \texttt{RPCServer}'s \texttt{on\_request} to recor
 \texttt{UDPTransport} also requires the callback \texttt{on\_receive}, to which \texttt{DHTNode} passes its handler.
 The handler examines the message and forwards it to \texttt{RPCServer.response()} or \texttt{RPCClient.receive()}, depending on whether it is a request or a response, respectively.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/classes_swarm.png}
-%     \caption{Swarm Classes Overview}
-%     \label{fig:classes_swarm}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/classes_swarm.png}
+    \caption{Swarm Classes Overview}
+    \label{fig:classes_swarm}
+\end{figure}
 
 Fig.~\ref{fig:classes_swarm} shows the class diagrams for the swarm side.
 When a new TCP handshake arrives or \texttt{SwarmClient} initiates one, a TCP connection is created.
@@ -52,12 +52,12 @@ Meanwhile, \texttt{PEXManager} is a subcomponent of \texttt{PeerConnection} that
 \texttt{PEXManager} does not own the TCP connection. \texttt{PeerConnection} will forward any PEX messages to it.
 A \texttt{TransferCoordinator} is created when \texttt{SwarmManager} is created and passed to \texttt{PeerConnection} to schedule \texttt{PIECE} requests.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/classes_torrent.png}
-%     \caption{Torrent Classes Overview}
-%     \label{fig:classes_torrent}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/classes_torrent.png}
+    \caption{Torrent Classes Overview}
+    \label{fig:classes_torrent}
+\end{figure}
 
 Fig.~\ref{fig:uml_torrent} and Fig.~\ref{fig:classes_torrent} show the class diagrams for the torrent.
 \texttt{TorrentRecord} stores the torrent, the location of its content, and its piece availability. For a user creating the torrent file, the availability bitmap contains only ones.

@@ -4,12 +4,12 @@
 
 In this section, we provide an overview of the core components of our system and briefly describe how they interact.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/uml_torrent_class.png}
-%     \caption{Torrent class layout}
-%     \label{fig:uml_torrent}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/uml_torrent_class.png}
+    \caption{Torrent class layout}
+    \label{fig:uml_torrent}
+\end{figure}
 
 \textbf{Torrent file}: A torrent file describes the file or files to download.
 The file layout is shown in Fig.~\ref{fig:uml_torrent}.
@@ -62,12 +62,12 @@ This prevents one slow peer from stalling the download.
 
 \subsection{Architecture}
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/high_level_architecture.png}
-%     \caption{System Overview}
-%     \label{fig:architecture}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/high_level_architecture.png}
+    \caption{System Overview}
+    \label{fig:architecture}
+\end{figure}
 
 Fig.~\ref{fig:architecture} shows a simplified view of the system architecture. A user who wants to download torrent content aims to become a peer in that torrent's swarm.
 Within the swarm, peers communicate with one another to identify peers, learn about piece availability, download pieces, and optionally share pieces with other peers.
@@ -77,12 +77,12 @@ For example, for peer 3 to make an announcement to other DHT nodes, peer 3 itsel
 The system implements DHT communication using RPC over UDP because the messages are often lightweight.
 Peer communication uses TCP for reliable data transfer, especially when transmitting blocks.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=0.9\columnwidth]{images/seq_diagram_download_torrent.png}
-%     \caption{Download Sequence}
-%     \label{fig:seq_download}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\columnwidth]{images/seq_diagram_download_torrent.png}
+    \caption{Download Sequence}
+    \label{fig:seq_download}
+\end{figure}
 
 Fig.~\ref{fig:seq_download} shows how the user interacts with the system. It assumes that the user obtains the torrent file externally (ie. via the Internet).
 In step 1, the user asks the client to download the torrent content. Using the \texttt{info} field, the client derives the infohash $H$.
@@ -103,12 +103,12 @@ Peers return \texttt{PIECE} messages containing blocks of data. After fully reas
 This process repeats until all pieces are downloaded. The client then announces to the DHT to make it available as a seeder for future requests (step 22).
 Finally, the client reports completion to the user (step 23).
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=0.9\columnwidth]{images/seq_diagram_announce_torrent.png}
-%     \caption{Announce/Publish Sequence}
-%     \label{fig:seq_announce}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\columnwidth]{images/seq_diagram_announce_torrent.png}
+    \caption{Announce/Publish Sequence}
+    \label{fig:seq_announce}
+\end{figure}
 
 Fig.~\ref{fig:seq_announce} shows how a user may share a new file to the system.
 Given one or more files, the client splits them into pieces, hashes the pieces, and generates the infohash $H$ (steps 1 through 4).
@@ -130,12 +130,12 @@ The announcement token assumes the attacker can't intercept the response to \tex
 
 In this section, we describe some background interactions to maintain the system.
 
-% \begin{figure}[t]
-%     \centering
-%     \includegraphics[width=\columnwidth]{images/activity_diagram_bucket_add.png}
-%     \caption{Algorithm for adding a node to the routing table}
-%     \label{fig:bucket_add}
-% \end{figure}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{images/activity_diagram_bucket_add.png}
+    \caption{Algorithm for adding a node to the routing table}
+    \label{fig:bucket_add}
+\end{figure}
 
 \textbf{Bucket maintenance}: Initially, the DHT contains one bucket spanning the entire 256-bit ID space.
 Each bucket maintains an active list and a backup list of nodes, each with a capacity of $k$.
