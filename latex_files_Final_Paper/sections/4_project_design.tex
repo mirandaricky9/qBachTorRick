@@ -215,7 +215,7 @@ These happens without interruption, preventing peers from overwriting completed 
 
 \textbf{Consistency}: TBA
 
-\textbf{Scalability}: the peer discovery is based on Kademlia DHT, so most operations such as join, leave, and lookup are expected to be $O(\log n)$ for n nodes \cite{KademliaOG} (assuming routing tables are well-populated).
+\textbf{Scalability}: the peer discovery is based on Kademlia DHT, so most operations such as join, leave, and lookup are expected to be $O(\log n)$ for n nodes \cite{Kademlia} (assuming routing tables are well-populated).
 By default, lookup traffic is limited to at most 256 RPCs, with up to 3 concurrent outstanding requests at a time, and each payload is capped at 1200 bytes.
 It is worth noting that since lookup is $O(\log n)$, for a system with 1 million nodes, the average lookup takes around 20 steps. Therefore, the maximum of 256 RPCs is hardly ever reached.
 
