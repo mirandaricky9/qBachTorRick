@@ -139,7 +139,7 @@ In this section, we describe some background interactions to maintain the system
 
 \textbf{Bucket maintenance}: Initially, the DHT contains one bucket spanning the entire 256-bit ID space.
 Each bucket maintains an active list and a backup list of nodes, each with a capacity of $k$.
-When a DHT node receives a DHT message from another node, it records the sender's ID in its routing table. This process is shown in Fig.~\ref{bucket_add}.
+When a DHT node receives a DHT message from another node, it records the sender's ID in its routing table. This process is shown in Fig.~\ref{fig:bucket_add}.
 When a bucket is split, its children inherit the active and backup entries according to their ranges.
 For example, the initial bucket can contain IDs within $[0, 2^{256})$. When the bucket is split, the children can contain IDs within $[0, 2^{255})$ and $[2^{255}, 2^{256})$.
 Because the algorithm also checks whether the bucket to be split contains the local DHT ID, it tends to split buckets close to that ID.
@@ -177,7 +177,7 @@ Each list has a limit of 50 peer endpoints. Either can be empty.
 The receiver can receive these messages from multiple peers and update its own peer list accordingly.
 
 
-\subsection{Design Goals}
+\subsection{Design Goals}\label{sec:design_goals}
 
 In designing this system, we address some of the challenges in distributed systems.
 

@@ -92,7 +92,7 @@ bach.h.ngo@sjsu.edu}
 \maketitle
 
 \begin{abstract}
-TODO
+BitTorrent distributes files efficiently by having peers upload to one another. Its original design relied on a central tracker to introduce peers but was later updated with a trackerless implementation. This paper attempts to explore the trackerless implementation with qBachTorRick, a trackerless BitTorrent-style peer-to-peer file-sharing system implemented from scratch in Python. Peers discover one another through a Kademlia distributed hash table with 256-bit identifiers, in which each peer announces itself to several of the nodes closest to a torrent's SHA-256 infohash. Announcement require an address-bound token and expire unless they are renewed. Data is exchanged over a TCP peer wire protocol with rarest-first piece selection, an endgame mode, and peer exchange, and every piece is verified against its hash. We deployed qBachTorRick on four Amazon EC2 instances and a laptop on a residential network and evaluated it with files of sizes varying from 1~MiB to 1~GiB. Every announcement reached its replicas, the peers formed a mesh without central coordination, and file transfer rates so a rate of roughly 3.3~MiB/s per node for the 1~GiB file. A node terminated mid-download kept its verified pieces, rejoined the network on restart, and completed its download. All 16 copies matched the originals. We also discuss the eventual consistency of the peer registry and the system's limitations.
 \end{abstract}
 
 \begin{IEEEkeywords}
