@@ -209,11 +209,15 @@ For disk I/O tasks (such as reading or writing a piece), we use threads to avoid
 We use locks to ensure the \texttt{BITFIELD} message is sent before other peer messages (aside from \texttt{HANDSHAKE}).
 We also use a write lock to ensure one coroutine write the peer TCP message at a time.
 
-In most cases, each piece may request only one peer, and pieces are isolated, so consistency is ensured.
-During endgame, a piece may request multiple peers at the same time. When a peer completes the piece first, the system cancels the buffer for other peers.
-These happens without interruption, preventing peers from overwriting completed piece.
+In most cases, each block may request only one peer, and blocks are isolated, so consistency is ensured.
+During endgame, a block may request multiple peers at the same time. When a peer response first, the system cancels the buffer for other peers.
+These happens without interruption, preventing peers from overwriting block buffer.
 
-\textbf{Consistency}: TBA
+\textbf{Consistency}: Peer discovery can return different results to different clients because one index node may receive the announcement while others may miss it.
+Although the peer reannounce in an interval to keep the record fresh, there is no guarantee that index nodes converge to the same list of peers.
+This is generally not a big issue since the DHT is to discover some peer endpoints to join the swarm. More peers can be discovered via PEX if needed to.
+
+As discussed before, blocks and pieces don't overwrite each other. Furthermore, every completed pieces are checked against the hashes in the Torrent to ensure integrity.
 
 \textbf{Scalability}: the peer discovery is based on Kademlia DHT, so most operations such as join, leave, and lookup are expected to be $O(\log n)$ for n nodes \cite{Kademlia} (assuming routing tables are well-populated).
 By default, lookup traffic is limited to at most 256 RPCs, with up to 3 concurrent outstanding requests at a time, and each payload is capped at 1200 bytes.
