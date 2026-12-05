@@ -36,8 +36,16 @@ The network during the experimental setup consisted of four EC2 instances, a mac
 \subsection{Procedure}
 The experiment was driven by a set of scripts and proceeded in four phases.
 
-\textbf{Distribution.} The laptop created four files of varying sizes specified in~\ref{tab:workload} and created a torrent for each file. It then announced itself in each of the four swarms. The 
+\textbf{Distribution.} The laptop creates four files of varying sizes specified in table~\ref{tab:workload} and creates a torrent for each file. It then announces itself in each of the four swarms. The \texttt{.torrent} files are then copied to every EC2 node, which mirrors how users obtain torrent files out of band, and each EC2 node loads the torrent and announces itself. Afterwards, each EC2 node calls \texttt{DOWNLOAD} for each of the torrents, which causes the swarm's peers to be looked up in the \ac{DHT}, and then connects to every peer it finds, which include the laptop and the other EC2 nodes. From there, it begins requesting pieces. Every 10~s or so, progress is polled on each EC2 node and timestamps are included.
 
+\textbf{Failure Injection.} While the 1~GiB file was still downloading, one EC2 node is terminated (\texttt{ctrl+c}), and the remaining nodes continue with no disruptions. After all other nodes complete, the node that was terminated is restarted from the same configuration file. We then issue the \texttt{DOWNLOAD} command and report the progress and compare it with the last progress before the failure. We then leave the node to finishing downloading the file.
+
+\textbf{Verification.} Once every node finishes downloaded all the pieces, we run a SHA-256 checksum of every copy on each of the EC2 nodes and compare it with the original file on the laptop.
+
+\textbf{Recheck and Unreachable Peer} A file is deleted from one of the EC2 nodes, and a \texttt{RECHECK} command is issued. This re-verifies its data against the piece hashes and update the list of torrents and its available pieces if needed. At this point, we introduced a second residential node that joined the \ac{DHT} and announced itself in that swarm. The EC2 node then issues a \texttt{DOWNLOAD} command and attempts to connect to every peer that the \ac{DHT} returns, including the new residential node. However, because the new residential node does not have an open TCP port, it is unreachable.
+
+\subsection{Configuration.}
+Table~\ref{tab:params} lists the parameters that were used in the AWS deployment. The \ac{DHT} values follow BEP~5 where it can; the peer values follow the common BitTorrent client defaults
 
 \begin{table}[!t]
 \caption{Configuration Parameters}
