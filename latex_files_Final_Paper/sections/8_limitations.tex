@@ -1,27 +1,27 @@
-% Limitations and Future Works
+% Limitations and Future Work
 
-We identify some limitations and future works for this project.
+We identify some limitations and areas for future work in this project.
 
-\textbf{Piece availability does not account losing pieces}: Currently, the local piece availability is loaded once during client startup.
-It is updated over time by the \texttt{TransferCoordinator} as pieces are downloaded remotely.
-This causes the bitmap availability to be the single source of truth despite it never gets checked against the actual file state.
-If the file is deleted while the client is running, it will claim the torrent still has pieces.
+\textbf{Piece availability does not account for lost pieces}: Currently, local piece availability is loaded once during client startup.
+It is updated over time by the \texttt{TransferCoordinator} as pieces are downloaded from remote peers.
+The availability bitmap is therefore the single source of truth, even though it is never checked against the actual file state.
+If the file is deleted while the client is running, the client will claim that the torrent still has pieces.
 As a workaround, we introduced the \texttt{RECHECK} command to manually rescan the file state.
-A more future-proof solution would be to automatically rescan when there's a difference between the in-memory bitmap and the actual file state.
+A more future-proof solution would be to rescan automatically when there is a difference between the in-memory bitmap and the actual file state.
 
 \textbf{The UI is not user-friendly}: For ease of testing and demonstration, the client uses the terminal as the user interface.
-A future work would be to develop a cross-platform GUI program. This would support the same operations and make certain operations (such as \texttt{ADD\_TORRENT}) more intuitive.
+Future work could include developing a cross-platform GUI. This would support the same operations and make certain operations, such as \texttt{ADD\_TORRENT}, more intuitive.
 
-\textbf{Pieces are transferred only on an explicit download}: Currently, a piece is replicated when a peer joins and asks to download that piece (pull-based).
-Despite rarest-piece first strategy, this is still not enough to prevent losing a unique piece.
-Furthermore, after finishing download a piece, peers don't actively replicate pieces and simply acts as a seeder and maintaining the swarm.
-If peers can select which peer to hold piece (push-based), that would greatly improve availability.
-Additionally, as more peers hold the same piece, it reduce the load on each peer if more peers ask for the same piece, improving bandwidth.
-To further improving availability, we can also explore a peer ID assignment scheme to ensure peers holding the same piece are in different geographic locations to avoid large-scale disasters.
+\textbf{Pieces are transferred only on an explicit download}: Currently, a piece is replicated when a peer joins and asks to download that piece.
+Despite the rarest-first strategy, this is still insufficient to prevent the loss of a unique piece.
+Furthermore, after downloading a piece, peers do not actively replicate it and simply act as seeders to maintain the swarm.
+If peers could select which other peers should hold a piece, availability would improve substantially.
+Additionally, when more peers hold the same piece, demand for that piece can be spread across more peers, reducing the load on each peer and improving bandwidth.
+To further improve availability, we could explore a peer ID assignment scheme that ensures peers holding the same piece are in different geographic locations to avoid large-scale disasters.
 
-\textbf{DHT join requires a known DHT node}: A potential future work is to create a service to keep track of active DHT nodes.
-Alternatively, implementing a service like BitTorrent tracker is also an option to reduce the load on the DHT.
+\textbf{Joining the DHT requires a known DHT node}: One possibility for future work is to create a service that tracks active DHT nodes.
+Alternatively, a service such as a BitTorrent tracker could reduce the load on the DHT.
 
-\textbf{DHT is vulnerable to sybil attacks}: As outlined by \cite{SybilAttack}, BitTorrent Mainline DHT is vulnerable to sybil attacks.
-Specific to this project, the attack is as simple as letting the DHT node lies about its node ID, polluting the routing table.
-A future work would be to mitigate this kind of attack. A related system, I2P, outline some approaches to mitigate with none are completely satisfactory \cite{I2P}.
+\textbf{The DHT is vulnerable to Sybil attacks}: As outlined in \cite{SybilAttack}, the BitTorrent Mainline DHT is vulnerable to Sybil attacks.
+In this project, a DHT node can lie about its node ID and pollute the routing table.
+Future work could address this kind of attack. The documentation for I2P, a related system, outlines some mitigation approaches, none of which are completely satisfactory \cite{I2P}.

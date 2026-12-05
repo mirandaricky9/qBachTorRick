@@ -7,17 +7,17 @@
 %     \label{fig:classes}
 % \end{figure}
 
-Fig.~\ref{fig:classes} shows the classes organization within the project. The project follows the layered architecture style overall with small instances of event-driven.
-The lowest level classes (\texttt{UDPTransport}, \texttt{TCPTransport}, and \texttt{TorrentIO}) abstract away the details of communication, only providing callbacks and helpers for higher level classes to use.
-At the highest level, the \texttt{BitTorrentNode} class simply forward the public interfaces of \texttt{DHTNode} and \texttt{SwarmClient} to the user interface.
+Fig.~\ref{fig:classes} shows how the classes are organized within the project. The project follows a layered architecture overall, with some event-driven interactions.
+The lowest-level classes (\texttt{UDPTransport}, \texttt{TCPTransport}, and \texttt{TorrentIO}) abstract away the details of communication and provide only callbacks and helpers for higher-level classes.
+At the highest level, the \texttt{BitTorrentNode} class simply forwards the public interfaces of \texttt{DHTNode} and \texttt{SwarmClient} to the user interface.
 
 \texttt{UDPTransport} is used by \texttt{DHTNode} for RPC communication. The node maintains an instance of \texttt{RPCClient} and \texttt{RPCServer} to handle the RPC protocol.
-It maintains a storage service \texttt{PeerRegistrationStore} to store swarm announcements from peers.
+It uses \texttt{PeerRegistrationStore} to store swarm announcements from peers.
 
-\texttt{TCPTransport} is used by \texttt{SwarmClient} for peer communication. For each TCP connection with a peer, a \texttt{PeerConnection} is wrapped over the existing \texttt{TCPTransport}.
-This is to separate the connection maintenance away from \texttt{SwarmClient}. Furthermore, for each swarm, the \texttt{SwarmClient} creates a \texttt{SwarmManager} to manage \texttt{PeerConnection}.
+\texttt{TCPTransport} is used by \texttt{SwarmClient} for peer communication. For each TCP connection with a peer, a \texttt{PeerConnection} wraps over the existing \texttt{TCPTransport}.
+This separates connection maintenance from \texttt{SwarmClient}. For each swarm, \texttt{SwarmClient} creates a \texttt{SwarmManager} to manage its \texttt{PeerConnection} instances.
 
-\texttt{PeerConnection} also creates a \texttt{PEXManager} to intercept any PEX messages and handle it.
+\texttt{PeerConnection} also creates a \texttt{PEXManager} to intercept and handle PEX messages.
 Finally, \texttt{SwarmManager} also creates a \texttt{TransferCoordinator}. This handles sending and receiving pieces within the swarm automatically.
 It will schedule necessary \texttt{REQUEST} messages and handle incoming \texttt{PIECE} messages to complete the file locally.
 \texttt{TransferCoordinator} uses \texttt{TorrentIO} for reading, verifying, and writing pieces to disk without blocking.
@@ -30,11 +30,11 @@ It will schedule necessary \texttt{REQUEST} messages and handle incoming \texttt
 % \end{figure}
 
 Fig.~\ref{fig:classes_dht} shows the class diagrams for the DHT side.
-Note that \texttt{RPCClient} requires callbacks for \texttt{on\_valid\_response} (on a success message from another DHT) and \texttt{on\_delivery\_error} (on failing to send a message to another DHT).
-\texttt{DHTNode} passes its own handlers to \texttt{RPCClient} to track both the last seen timer and the failure counter of a node. This is a small instance of event-drive architecture.
+Note that \texttt{RPCClient} requires callbacks for \texttt{on\_valid\_response} (upon receiving a successful response from another DHT node) and \texttt{on\_delivery\_error} (upon failing to send a message to another DHT node).
+\texttt{DHTNode} passes its own handlers to \texttt{RPCClient} to track when a node was last seen and how many failures it has recorded. This is an example of event-driven architecture.
 The same handler is passed to \texttt{RPCServer}'s \texttt{on\_request} to record liveness.
 \texttt{UDPTransport} also requires the callback \texttt{on\_receive}, to which \texttt{DHTNode} passes its handler.
-The handler will look at the message and, depending on whether it's a request or a response, will forward to \texttt{RPCServer.response()} or \texttt{RPCClient.receive()} respectively.
+The handler examines the message and forwards it to \texttt{RPCServer.response()} or \texttt{RPCClient.receive()}, depending on whether it is a request or a response, respectively.
 
 % \begin{figure}[t]
 %     \centering
@@ -44,12 +44,13 @@ The handler will look at the message and, depending on whether it's a request or
 % \end{figure}
 
 Fig.~\ref{fig:classes_swarm} shows the class diagrams for the swarm side.
-When a new TCP handshake arrives or when the \texttt{SwarmClient} initiates the handshake, a TCP connection is created.
-If the \texttt{HANDSHAKE} message exchange successfully, the connection is "upgraded" to \texttt{PeerConnection}.
-At this point, the connection is transferred over to the correct \texttt{SwarmManager}, with \texttt{SwarmManager} owns the lifecycle of \texttt{PeerConnection}, which in turns own the lifecycle of the TCP connection.
-Meanwhile, \texttt{PEXManager} is a subcomponent of \texttt{PeerConnection} to abstract away the PEX maintenance.
-\texttt{PEXManager} does not have ownership to the TCP connection. \texttt{PeerConnection} will forward any PEX messages to it.
-The \texttt{TransferCoordinator} is an instance created at the creation of \texttt{SwarmManager}, which is passed down to \texttt{PeerConnection} to schedule \texttt{PIECE} requests.
+When a new TCP handshake arrives or \texttt{SwarmClient} initiates one, a TCP connection is created.
+If the \texttt{HANDSHAKE} message exchange succeeds, the connection is ``upgraded'' to a \texttt{PeerConnection}.
+At this point, the connection is transferred to the appropriate \texttt{SwarmManager}, which owns the lifecycle of the \texttt{PeerConnection}.
+The \texttt{PeerConnection} in turn owns the lifecycle of the TCP connection.
+Meanwhile, \texttt{PEXManager} is a subcomponent of \texttt{PeerConnection} that handles PEX maintenance.
+\texttt{PEXManager} does not own the TCP connection. \texttt{PeerConnection} will forward any PEX messages to it.
+A \texttt{TransferCoordinator} is created when \texttt{SwarmManager} is created and passed to \texttt{PeerConnection} to schedule \texttt{PIECE} requests.
 
 % \begin{figure}[t]
 %     \centering
@@ -59,8 +60,8 @@ The \texttt{TransferCoordinator} is an instance created at the creation of \text
 % \end{figure}
 
 Fig.~\ref{fig:uml_torrent} and Fig.~\ref{fig:classes_torrent} show the class diagrams for the torrent.
-\texttt{TorrentRecord} stores the Torrent, its torrent content location, and its piece availability. For the user creating the torrent file, this availability will result in a bitmap full of 1.
-For the user wanting to download the torrent content, this availability will be a bitmap full of 0 or partial pieces (in case of an interrupted download).
+\texttt{TorrentRecord} stores the torrent, the location of its content, and its piece availability. For a user creating the torrent file, the availability bitmap contains only ones.
+For a user downloading the torrent content, the availability bitmap contains only zeros or indicates partial availability after an interrupted download.
 \texttt{TorrentRecord} is loaded into memory upon client startup.
-This also means if the actual piece availability on disk is changed (the file is deleted after starting the client), its availability is not updated.
-Due to limited time, we implemented a workaround of using \texttt{SwarmClient.recheck()} to scan the path and rebuild the availability bitmap.
+This also means that if piece availability on disk changes, for example, if the file is deleted after the client starts, the availability bitmap is not updated.
+Given the limited time, we implemented a workaround that uses \texttt{SwarmClient.recheck()} to scan the path and rebuild the availability bitmap.
