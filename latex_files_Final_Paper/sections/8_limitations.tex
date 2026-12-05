@@ -1,1 +1,27 @@
-TODO
+% Limitations and Future Works
+
+We identify some limitations and future works for this project.
+
+\textbf{Piece availability does not account losing pieces}: Currently, the local piece availability is loaded once during client startup.
+It is updated over time by the \texttt{TransferCoordinator} as pieces are downloaded remotely.
+This causes the bitmap availability to be the single source of truth despite it never gets checked against the actual file state.
+If the file is deleted while the client is running, it will claim the torrent still has pieces.
+As a workaround, we introduced the \texttt{RECHECK} command to manually rescan the file state.
+A more future-proof solution would be to automatically rescan when there's a difference between the in-memory bitmap and the actual file state.
+
+\textbf{The UI is not user-friendly}: For ease of testing and demonstration, the client uses the terminal as the user interface.
+A future work would be to develop a cross-platform GUI program. This would support the same operations and make certain operations (such as \texttt{ADD\_TORRENT}) more intuitive.
+
+\textbf{Pieces are transferred only on an explicit download}: Currently, a piece is replicated when a peer joins and asks to download that piece (pull-based).
+Despite rarest-piece first strategy, this is still not enough to prevent losing a unique piece.
+Furthermore, after finishing download a piece, peers don't actively replicate pieces and simply acts as a seeder and maintaining the swarm.
+If peers can select which peer to hold piece (push-based), that would greatly improve availability.
+Additionally, as more peers hold the same piece, it reduce the load on each peer if more peers ask for the same piece, improving bandwidth.
+To further improving availability, we can also explore a peer ID assignment scheme to ensure peers holding the same piece are in different geographic locations to avoid large-scale disasters.
+
+\textbf{DHT join requires a known DHT node}: A potential future work is to create a service to keep track of active DHT nodes.
+Alternatively, implementing a service like BitTorrent tracker is also an option to reduce the load on the DHT.
+
+\textbf{DHT is vulnerable to sybil attacks}: As outlined by \cite{SybilAttack}, BitTorrent Mainline DHT is vulnerable to sybil attacks.
+Specific to this project, the attack is as simple as letting the DHT node lies about its node ID, polluting the routing table.
+A future work would be to mitigate this kind of attack. A related system, I2P, outline some approaches to mitigate with none are completely satisfactory \cite{I2P}.
